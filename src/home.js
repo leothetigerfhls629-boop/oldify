@@ -277,7 +277,7 @@ export function mountHome(root, { name, onSignOut }) {
 
   function googleBox() {
     if (!gcal.gcalReady()) return '';
-    if (!st.gOn) return `<section class="form"><h2>Google Calendar</h2><p>See your Google Calendar here, and send Oldify appointments there automatically.</p><button class="primary" id="gConnect" ${st.gBusy ? 'disabled' : ''}>${st.gBusy ? 'Connecting…' : 'Connect Google Calendar'}</button></section>`;
+    if (!st.gOn) return `<section class="form"><h2>Google Calendar</h2><p>See your Google Calendar here, and send Oldify appointments there automatically.</p><p class="small">Your calendar stays between your device and Google. <a href="./privacy/" target="_blank">Privacy policy</a></p><button class="primary" id="gConnect" ${st.gBusy ? 'disabled' : ''}>${st.gBusy ? 'Connecting…' : 'Connect Google Calendar'}</button></section>`;
     const when = st.gSync ? new Date(st.gSync).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
     const waiting = st.gDeletes.length + st.events.filter((e) => !e.gid && new Date(e.when).getTime() >= Date.now()).length;
     return `<section class="gbox"><div><strong>Google Calendar connected</strong><br><small>${st.gBusy ? 'Syncing…' : when ? 'Last synced at ' + when : 'Not synced yet'}${waiting && !st.gBusy ? ` · ${waiting} change${waiting > 1 ? 's' : ''} waiting` : ''}</small></div>

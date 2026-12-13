@@ -15,3 +15,7 @@ body.get{background:var(--bg)}
 .gext h2{margin:0}
 .gext summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
 .gext ol{padding-left:1.2em;display:flex;flex-direction:column;gap:8px}
+.policy{max-width:760px;gap:14px}
+.policy h2{margin:18px 0 0}
+.policy ul{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+.policy p,.policy li{font-size:1em}

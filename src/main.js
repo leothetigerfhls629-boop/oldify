@@ -197,6 +197,7 @@ function render() {
       <button class="primary" data-go="signin">Sign in</button>
       <button class="secondary" data-go="details">Create an account</button>
       <p class="small">New here? Creating an account takes about 2 minutes. You can ask family to help.</p>
+      <p class="small"><a href="./get/">About Oldify</a> · <a href="./privacy/">Privacy policy</a></p>
     </div>`;
   } else if (s.step === 'signin') {
     h += `<h1>Sign in</h1>
