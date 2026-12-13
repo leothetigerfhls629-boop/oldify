@@ -11,3 +11,7 @@ body.get{background:var(--bg)}
 .gf h2{margin:0 0 6px;font-size:1.2em}
 .gfoot{text-align:center}
 .gfoot a{color:var(--blue)}
+.gext{background:#fff;border:2px solid var(--blue);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.gext h2{margin:0}
+.gext summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.gext ol{padding-left:1.2em;display:flex;flex-direction:column;gap:8px}
