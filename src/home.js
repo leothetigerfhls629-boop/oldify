@@ -208,10 +208,12 @@ export function mountHome(root, { name, onSignOut }) {
   function calView() {
     const evs = upcoming();
     const notifOk = 'Notification' in window && Notification.permission === 'granted';
+    const tellFam = st.family.filter((f) => gets(f, 'appt'));
     return `
       <h1>My calendar</h1>
       <p>${notifOk ? 'Oldify reminds you 1 hour before each appointment while Oldify is open.' : 'Turn on notifications to get reminders.'}</p>
-      ${evs.length ? evs.map((e) => { const f = fmt(e.when); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div><strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div></div></div>`; }).join('') : '<p>No appointments yet.</p>'}
+      ${evs.length ? evs.map((e) => { const f = fmt(e.when); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div><strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${tellFam.length ? `<a class="button primary-link" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
+      ${evs.length && st.family.length && !tellFam.length ? '<p class="small">To use Tell my family, go to Family and let someone get appointment reminders.</p>' : ''}
       ${st.addingEv ? `
         <section class="form">
           <h2>Add an appointment</h2>

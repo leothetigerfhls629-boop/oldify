@@ -82,3 +82,4 @@ label.check{flex-direction:row;align-items:center;gap:12px;font-weight:400;min-h
 label.check input{width:26px;height:26px;min-height:0;flex-shrink:0;accent-color:var(--blue)}
 label.check small{color:var(--sub)}
 .sub{padding-left:20px;border-left:3px solid #DCE5FB;margin:0 0 8px 12px}
+a.button.primary-link{background:var(--blue);color:#fff;margin-top:8px;min-height:48px}
