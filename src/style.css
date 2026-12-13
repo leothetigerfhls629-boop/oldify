@@ -101,3 +101,15 @@ a.button.primary-link{background:var(--blue);color:#fff;margin-top:8px;min-heigh
 .google{border:2px solid #1F1F1F;background:#fff;color:#1F1F1F;display:flex;align-items:center;justify-content:center;gap:12px}
 .google .g{font-family:Arial,sans-serif;font-weight:700;font-size:1.25em;color:#4285F4}
 .center-text{text-align:center;margin:4px 0}
+.medcard{display:block;width:100%;text-align:left;background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px;font-weight:400;min-height:0}
+.medcard.due{border-color:var(--blue);background:#EEF3FE}
+.medcard.missed{border-color:#C0661A;background:#FDF1E6}
+.medcard.done{border-color:#2E7D4F;background:#EAF6EE}
+.medcard h2{margin:0 0 8px}
+.dose{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.dose button{min-height:52px;flex:none}
+.dose.taken{border-color:#2E7D4F}
+.dose.missed{border-color:#C0661A}
+.dose.due{border-color:var(--blue)}
+.dstat{font-weight:700;flex:none}
+.dstat.taken{color:#2E7D4F}.dstat.missed{color:#B4540F}.dstat.due{color:var(--blue)}.dstat.later{color:var(--sub)}

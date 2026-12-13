@@ -4,7 +4,7 @@
 import { getApps, initializeApp } from 'firebase/app';
 import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, onSnapshot,
-  collection, query, orderBy, limit, addDoc, deleteField
+  collection, query, orderBy, limit, addDoc, deleteField, deleteDoc
 } from 'firebase/firestore';
 import { firebaseConfig } from './firebase-config.js';
 
@@ -40,6 +40,24 @@ export function syncOwnerData(uid, { family, events }) {
 }
 
 // A short record of an alert sent to helpers, so they can see it on their screen too.
+let medTimer;
+export function syncMeds(uid, meds, log) {
+  clearTimeout(medTimer);
+  medTimer = setTimeout(async () => {
+    try {
+      const days = Object.keys(log).sort().slice(-3);
+      for (const m of meds) {
+        const taken = {};
+        days.forEach((d) => { Object.entries(log[d] || {}).forEach(([k, ts]) => { const [id, t] = k.split('@'); if (id === m.id) (taken[d] = taken[d] || {})[t] = ts; }); });
+        await setDoc(doc(db(), 'oldifyUsers', uid, 'meds', m.id), { name: m.name, dose: m.dose || '', times: m.times, taken });
+      }
+    } catch {}
+  }, 1200);
+}
+export async function removeMed(uid, medId) {
+  try { await deleteDoc(doc(db(), 'oldifyUsers', uid, 'meds', medId)); } catch {}
+}
+
 export async function logAlert(uid, { kind, text, familyIds }) {
   try { await addDoc(collection(db(), 'oldifyUsers', uid, 'alerts'), { kind, text, familyIds, createdAt: Date.now() }); } catch {}
 }
@@ -84,9 +102,11 @@ export async function whoDoIHelp(helperUid) {
 export function watchAsHelper(ownerUid, familyId, cbs) {
   const unsubs = [];
   unsubs.push(onSnapshot(collection(db(), 'oldifyUsers', ownerUid, 'events'),
-    (s) => cbs.onEvents(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}));
+    (s) => cbs.onEvents(s.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => { if (e && e.code === 'permission-denied' && cbs.onDenied) cbs.onDenied(); }));
   unsubs.push(onSnapshot(query(collection(db(), 'oldifyUsers', ownerUid, 'alerts'), orderBy('createdAt', 'desc'), limit(20)),
     (s) => cbs.onAlerts(s.docs.map((d) => ({ id: d.id, ...d.data() })).filter((a) => !a.familyIds || a.familyIds.includes(familyId))), () => {}));
+  if (cbs.onMeds) unsubs.push(onSnapshot(collection(db(), 'oldifyUsers', ownerUid, 'meds'),
+    (s) => cbs.onMeds(s.docs.map((d) => ({ id: d.id, ...d.data() }))), () => {}));
   return () => unsubs.forEach((u) => u());
 }
 
@@ -100,4 +120,5 @@ export function watchFamilyLink(ownerUid, familyId, cb) {
 
 export async function unlinkHelper(ownerUid, familyId, helperUid) {
   await updateDoc(doc(db(), 'oldifyUsers', ownerUid, 'family', familyId), { helperUid: deleteField(), helperName: deleteField() }).catch(() => {});
+  if (helperUid) await deleteDoc(doc(db(), 'oldifyUsers', ownerUid, 'helpers', helperUid)).catch(() => {});
 }

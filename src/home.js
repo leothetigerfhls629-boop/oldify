@@ -88,6 +88,7 @@ const canShareScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices
 
 import * as gcal from './gcal.js';
 import * as helperApi from './helper.js';
+import { dayKey, timeLabel, dosesToday } from './meds.js';
 
 // ---------- Screen ----------
 export function mountHome(root, { name, uid, onSignOut }) {
@@ -98,6 +99,7 @@ export function mountHome(root, { name, uid, onSignOut }) {
     topic: 'all', query: '', guide: null, step: 0,
     events: load('oldify-events', []), addingEv: false,
     gEvents: load('oldify-gcal', []), gOn: !!load('oldify-gcal-on', false) && gcal.gcalReady(), gDeletes: load('oldify-gcal-del', []), gSync: load('oldify-gcal-time', 0), gBusy: false,
+    meds: load('oldify-meds', []), medLog: load('oldify-meds-log', {}), medForm: null,
     family: load('oldify-family', []), famForm: null, editFam: null, invite: null, inviteBusy: false,
     msg: '',
     browser: null,
@@ -125,6 +127,12 @@ export function mountHome(root, { name, uid, onSignOut }) {
     });
   }
   watchPendingLinks();
+  // Keep only the last two weeks of the medicine log.
+  Object.keys(st.medLog).sort().slice(0, -14).forEach((d) => delete st.medLog[d]);
+  const saveMeds = () => { store('oldify-meds', st.meds); store('oldify-meds-log', st.medLog); if (uid) helperApi.syncMeds(uid, st.meds, st.medLog); };
+  if (uid && st.meds.length) helperApi.syncMeds(uid, st.meds, st.medLog);
+  const takenFor = (m, day, t) => (st.medLog[day] || {})[m.id + '@' + t];
+  const doses = () => dosesToday(st.meds, takenFor);
   const logAlert = (kind, text, familyIds) => { if (uid) helperApi.logAlert(uid, { kind, text, familyIds }); };
 
   let msgTimer;
@@ -154,6 +162,62 @@ export function mountHome(root, { name, uid, onSignOut }) {
       const ms = new Date(e.when).getTime() - 60 * 60 * 1000 - Date.now();
       if (ms > 0 && ms < 2 ** 31 - 1) timers.push(setTimeout(() => (window.oldifyNotify || ((t, b) => new Notification(t, { body: b })))('Coming up in 1 hour', e.title + (e.place ? ' at ' + e.place : '')), ms));
     });
+  }
+
+  // Medicine reminders fire while Oldify is open, at each dose time.
+  const medTimers = [];
+  function scheduleMedReminders() {
+    medTimers.splice(0).forEach(clearTimeout);
+    doses().filter((d) => d.status === 'later' || (d.status === 'due' && d.at > Date.now())).forEach((d) => {
+      const ms = d.at - Date.now();
+      if (ms > 0 && ms < 2 ** 31 - 1) medTimers.push(setTimeout(() => {
+        const what = d.med.name + (d.med.dose ? ', ' + d.med.dose : '');
+        if ('Notification' in window && Notification.permission === 'granted') (window.oldifyNotify || ((t, b) => new Notification(t, { body: b })))('Time for your medicine', what);
+        flash('Time for your medicine: ' + what);
+      }, ms));
+    });
+  }
+  const medWhat = (m) => esc(m.name) + (m.dose ? ' <small>(' + esc(m.dose) + ')</small>' : '');
+  function medCard() {
+    const ds = doses();
+    if (!ds.length) return '';
+    const due = ds.filter((d) => d.status === 'due');
+    const left = ds.filter((d) => d.status === 'later');
+    const missed = ds.filter((d) => d.status === 'missed');
+    if (due.length) return `<section class="medcard due" aria-label="Medicine"><h2>Time for your medicine</h2>${due.map((d) => `<div class="dose"><div><strong>${medWhat(d.med)}</strong><br><small>${timeLabel(d.time)}</small></div><button class="primary" data-took="${esc(d.med.id)}@${d.time}">Took it</button></div>`).join('')}</section>`;
+    if (missed.length) return `<button class="medcard missed" data-tab="meds"><strong>You may have missed ${esc(missed[missed.length - 1].med.name)}</strong><br><small>Was due at ${timeLabel(missed[missed.length - 1].time)}. Tap to mark it taken.</small></button>`;
+    if (left.length) return `<button class="medcard" data-tab="meds"><small>NEXT MEDICINE</small><br><strong>${esc(left[0].med.name)}</strong> at ${timeLabel(left[0].time)}</button>`;
+    return `<button class="medcard done" data-tab="meds"><strong>All of today’s medicine is taken.</strong></button>`;
+  }
+  function medsView() {
+    const ds = doses();
+    const f = st.medForm;
+    const cal = (m) => {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const today = dayKey(new Date()).replace(/-/g, '');
+      if (isIOS || /Macintosh/.test(navigator.userAgent)) {
+        const x = (t) => String(t).replace(/[\\,;]/g, (c) => '\\' + c);
+        const evs = m.times.flatMap((t) => { const hm = t.replace(':', '') + '00'; return ['BEGIN:VEVENT', 'UID:' + m.id + '-' + t.replace(':', '') + '@oldify', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''), 'DTSTART:' + today + 'T' + hm, 'DURATION:PT15M', 'RRULE:FREQ=DAILY', 'SUMMARY:' + x('Take ' + m.name + (m.dose ? ', ' + m.dose : '')), 'BEGIN:VALARM', 'TRIGGER:PT0M', 'ACTION:DISPLAY', 'DESCRIPTION:' + x('Take ' + m.name), 'END:VALARM', 'END:VEVENT']; });
+        const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Oldify//EN', ...evs, 'END:VCALENDAR'].join('\r\n');
+        return `<a class="button secondary" download="${esc(m.name.replace(/[^\w ]+/g, '').trim() || 'medicine')}.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}">Remind me even when Oldify is closed</a>`;
+      }
+      return m.times.map((t) => { const hm = t.replace(':', '') + '00'; const end = String(Number(t.slice(0, 2))).padStart(2, '0') + String(Math.min(59, Number(t.slice(3)) + 15)).padStart(2, '0') + '00';
+        return `<a class="button secondary" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Take ' + m.name + (m.dose ? ', ' + m.dose : ''))}&dates=${today}T${hm}/${today}T${end}&ctz=${encodeURIComponent(tz)}&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}&details=${encodeURIComponent('Added from Oldify')}">Daily ${timeLabel(t)} reminder in Google Calendar</a>`; }).join('');
+    };
+    return `
+      <h1>My medicine</h1>
+      <p>Oldify reminds you at each time while Oldify is open. Tap <strong>Took it</strong> when you take a dose${st.family.some((x) => x.helperUid) ? ', and your family helpers can see it' : ''}.</p>
+      ${ds.length ? `<h2>Today</h2>${ds.map((d) => `<div class="dose ${d.status}"><div><strong>${medWhat(d.med)}</strong><br><small>${timeLabel(d.time)} · ${d.status === 'taken' ? 'Taken at ' + new Date(d.taken).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : d.status === 'due' ? 'Take it now' : d.status === 'missed' ? 'Not taken yet' : 'Later today'}</small></div>${d.status === 'taken' ? `<button class="link" data-untook="${esc(d.med.id)}@${d.time}">Undo</button>` : `<button class="${d.status === 'later' ? 'secondary' : 'primary'}" data-took="${esc(d.med.id)}@${d.time}">Took it</button>`}</div>`).join('')}` : ''}
+      ${st.meds.length ? `<h2>My medicines</h2>${st.meds.map((m) => `<div class="event"><div style="flex:1"><strong>${medWhat(m)}</strong><br><small>Every day at ${m.times.map(timeLabel).join(', ')}</small>
+        <div class="row small-row">${cal(m)}</div><button class="link" data-delmed="${esc(m.id)}">Remove ${esc(m.name)}</button></div></div>`).join('')}` : '<p>No medicine added yet.</p>'}
+      ${f ? `<section class="form">
+          <h2>Add a medicine</h2>
+          <label>Medicine name<input id="mName" placeholder="For example: Metformin" value="${esc(f.name)}"></label>
+          <label>How much? (optional)<input id="mDose" placeholder="For example: 1 pill" value="${esc(f.dose)}"></label>
+          ${f.times.map((t, i) => `<label>${f.times.length > 1 ? 'Time ' + (i + 1) : 'What time?'}<input type="time" data-mtime="${i}" value="${t}"></label>`).join('')}
+          ${f.times.length < 4 ? '<button class="link" id="mMore">+ I take it more than once a day</button>' : ''}
+          <div class="row"><button class="secondary" id="mCancel">Cancel</button><button class="primary" id="mSave">Save it</button></div>
+        </section>` : '<button class="primary" id="mAdd">+ Add a medicine</button>'}`;
   }
 
   function header() {
@@ -209,13 +273,14 @@ export function mountHome(root, { name, uid, onSignOut }) {
 
   function homeView() {
     const next = upcoming()[0];
-    return installCard() + `
+    return medCard() + installCard() + `
       <section class="hero"><h1>Hello, ${esc(name || 'friend')}</h1><p>Oldify is here to help you stay safe and get things done.</p></section>
       ${next ? `<button class="nextup" data-tab="cal"><span class="date"><b>${fmt(next.when, next.allDay).mon}</b><strong>${fmt(next.when, next.allDay).day}</strong></span><span><small>NEXT UP</small><br><strong>${esc(next.title)}</strong><br>${esc(fmt(next.when, next.allDay).long)}</span></button>` : ''}
       <div class="tiles">
         <button data-tab="check"><span class="ico">?</span>Is this real?</button>
         <button data-tab="help"><span class="ico">i</span>Help me do something</button>
         <button data-tab="pay"><span class="ico">$</span>About to pay someone?</button>
+        <button data-tab="meds"><span class="ico">+</span>My medicine</button>
         <button data-tab="cal"><span class="ico">#</span>My calendar</button>
         <button data-tab="family"><span class="ico">+</span>My family</button>
         <button id="toggleBig" aria-pressed="${st.big}" class="${st.big ? 'dark' : ''}"><span class="ico">A</span>${st.big ? 'Easy mode is on' : 'Turn on easy mode'}</button>
@@ -424,7 +489,7 @@ export function mountHome(root, { name, uid, onSignOut }) {
 
   function draw() {
     document.body.classList.toggle('big', st.big);
-    const views = { home: homeView, pay: payView, check: checkView, help: helpView, cal: calView, family: familyView };
+    const views = { meds: medsView, home: homeView, pay: payView, check: checkView, help: helpView, cal: calView, family: familyView };
     root.innerHTML = header() + `<div class="content">${views[st.tab]()}</div>` + (st.msg ? `<div class="toast" role="status">${esc(st.msg)}</div>` : '') + nav();
     bind();
   }
@@ -455,6 +520,29 @@ export function mountHome(root, { name, uid, onSignOut }) {
     on('prev', () => go(st.step === 0 ? { guide: null } : { step: st.step - 1 }));
     on('next', () => { const g = GUIDES[st.guide]; if (st.step < g.steps.length - 1) go({ step: st.step + 1 }); else { go({ guide: null, step: 0 }); flash('Well done! You can come back any time.'); } });
     on('evAdd', () => go({ addingEv: true }));
+    const readMed = () => { const f = st.medForm; if (!f || !$('mName')) return; f.name = $('mName').value; f.dose = $('mDose').value; root.querySelectorAll('[data-mtime]').forEach((x) => { f.times[+x.dataset.mtime] = x.value; }); };
+    on('mAdd', () => { st.medForm = { name: '', dose: '', times: ['08:00'] }; draw(); $('mName')?.focus(); });
+    on('mMore', () => { readMed(); st.medForm.times.push('20:00'); draw(); });
+    on('mCancel', () => { st.medForm = null; draw(); });
+    on('mSave', () => {
+      readMed(); const f = st.medForm;
+      const name = f.name.trim(), times = [...new Set(f.times.filter(Boolean))].sort();
+      if (!name || !times.length) return flash('Please type the medicine name and a time.');
+      st.meds.push({ id: 'm' + Date.now().toString(36), name, dose: f.dose.trim(), times });
+      st.medForm = null; saveMeds(); scheduleMedReminders(); draw(); flash('Saved. Oldify will remind you at ' + times.map(timeLabel).join(' and ') + '.');
+    });
+    root.querySelectorAll('[data-delmed]').forEach((b) => b.addEventListener('click', () => {
+      const m = st.meds.find((x) => x.id === b.dataset.delmed); if (!m || !confirm('Remove ' + m.name + '?')) return;
+      st.meds = st.meds.filter((x) => x !== m); saveMeds(); if (uid) helperApi.removeMed(uid, m.id); scheduleMedReminders(); draw();
+    }));
+    root.querySelectorAll('[data-took]').forEach((b) => b.addEventListener('click', () => {
+      const day = dayKey(new Date()); (st.medLog[day] = st.medLog[day] || {})[b.dataset.took] = Date.now();
+      saveMeds(); draw(); flash('Got it. Marked as taken.');
+    }));
+    root.querySelectorAll('[data-untook]').forEach((b) => b.addEventListener('click', () => {
+      const day = dayKey(new Date()); if (st.medLog[day]) delete st.medLog[day][b.dataset.untook];
+      saveMeds(); draw();
+    }));
     on('gConnect', () => runSync(true, true));
     on('gSync', () => runSync(true, false));
     on('gOff', () => { gcal.disconnect(); st.gOn = false; st.gEvents = []; store('oldify-gcal-on', false); saveCal(); draw(); flash('Google Calendar is disconnected. Your Oldify appointments stay here.'); });
@@ -563,6 +651,13 @@ export function mountHome(root, { name, uid, onSignOut }) {
   });
 
   scheduleReminders();
+  scheduleMedReminders();
+  // Refresh medicine status each minute, and set up the next day's reminders after midnight.
+  let medDay = dayKey(new Date());
+  setInterval(() => {
+    if (dayKey(new Date()) !== medDay) { medDay = dayKey(new Date()); scheduleMedReminders(); }
+    if (st.meds.length && (st.tab === 'home' || st.tab === 'meds') && !st.medForm && !st.famForm && !st.addingEv && !root.querySelector('input:focus,textarea:focus')) draw();
+  }, 60 * 1000);
   draw();
   if (st.gOn) { gcal.loadGoogle().catch(() => {}); runSync(false); }
   // Keep syncing on its own: every 5 minutes, and whenever Oldify is opened again.
