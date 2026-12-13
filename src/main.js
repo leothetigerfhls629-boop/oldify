@@ -17,7 +17,7 @@ if (configured) {
 }
 
 const state = {
-  step: 'welcome', name: '', phone: '', email: '', error: '', busy: false,
+  step: 'loading', name: '', phone: '', email: '', error: '', busy: false,
   confirmation: null, perms: {}, method: 'sms'
 };
 const saved = JSON.parse(localStorage.getItem('oldify-profile') || '{}');
@@ -25,7 +25,7 @@ Object.assign(state, { name: saved.name || '', phone: saved.phone || '', email: 
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const set = (patch) => { Object.assign(state, patch); render(); };
-const saveProfile = () => localStorage.setItem('oldify-profile', JSON.stringify({ name: state.name, phone: state.phone, email: state.email }));
+const saveProfile = () => { Object.assign(saved, { name: state.name, phone: state.phone, email: state.email }); localStorage.setItem('oldify-profile', JSON.stringify(saved)); };
 
 // Turn "(555) 123-4567" into "+15551234567". Numbers that already start with + are kept.
 function toE164(raw) {
@@ -122,9 +122,13 @@ async function finishEmailLink() {
   try {
     const cred = await signInWithEmailLink(auth, email, location.href);
     localStorage.removeItem('oldify-email-for-signin');
+    Object.assign(saved, { email, name: saved.name || cred.user.displayName || '' }); localStorage.setItem('oldify-profile', JSON.stringify(saved));
+    if (!state.name) state.name = saved.name;
     if (state.name) await updateProfile(cred.user, { displayName: state.name });
     history.replaceState(null, '', location.pathname);
-    set({ step: 'perms', method: 'email', error: '' });
+    const returning = localStorage.getItem('oldify-signin-mode') === 'return';
+    localStorage.removeItem('oldify-signin-mode');
+    set({ step: returning ? 'home' : 'perms', method: 'email', error: '' });
   } catch (e) {
     set({ step: 'details', error: friendlyError(e) });
   }
@@ -145,13 +149,39 @@ function render() {
   if (!configured) {
     h += `<div class="info"><strong>Setup needed:</strong> paste your Firebase settings into <code>src/firebase-config.js</code>. Until then, codes can’t be sent.</div>`;
   }
-  if (s.step === 'welcome') {
+  const known = !!saved.email;
+  if (s.step === 'loading') {
+    h += `<div class="center"><h1>Oldify</h1><p>Opening…</p></div>`;
+  } else if (s.step === 'signedIn') {
+    const who = (auth && auth.currentUser) || {};
     h += `<div class="center">
-      <h1>Welcome to Oldify</h1>
-      <p>Oldify quietly watches for scams, helps when you get stuck, and keeps your family in the loop.</p>
-      <p>Setting up takes about 2 minutes. You can ask family to help.</p>
-      <button class="primary" data-go="details">Let’s get started</button>
+      <h1>Welcome back, ${esc(s.name || who.displayName || 'friend')}!</h1>
+      <p>You’re still signed in as <strong>${esc(who.email || who.phoneNumber || s.email)}</strong>.</p>
+      <button class="primary" id="toHome">Continue</button>
+      <button class="link" id="signoutStart">Not you? Sign out</button>
     </div>`;
+  } else if (s.step === 'welcome') {
+    h += known ? `<div class="center">
+      <h1>Welcome back${saved.name ? ', ' + esc(saved.name) : ''}!</h1>
+      <p>Sign in to Oldify. We’ll email you a link, so there’s no password to remember.</p>
+      ${err}
+      <button class="primary" id="signinKnown" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Sending…' : 'Sign in as ' + esc(saved.email)}</button>
+      <button class="secondary" data-go="signin">Use a different email</button>
+      <button class="link" data-go="details">Create a new account</button>
+    </div>` : `<div class="center">
+      <h1>Welcome to Oldify</h1>
+      <p>Oldify watches for scams, helps when you get stuck, and keeps your family in the loop.</p>
+      <button class="primary" data-go="signin">Sign in</button>
+      <button class="secondary" data-go="details">Create an account</button>
+      <p class="small">New here? Creating an account takes about 2 minutes. You can ask family to help.</p>
+    </div>`;
+  } else if (s.step === 'signin') {
+    h += `<h1>Sign in</h1>
+      <p>Type the email you used for Oldify. We’ll email you a link to sign in, so there’s no password.</p>
+      <label>Your email<input id="email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(s.email)}"></label>
+      ${err}
+      <button class="primary" id="signinSend" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+      <button class="link" data-go="welcome">Back</button>`;
   } else if (s.step === 'details') {
     h += `<div class="step">Step 1 of 3</div>
       <h1>Tell us about you</h1>
@@ -233,7 +263,7 @@ function bind() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
   const needAuth = () => { if (!configured) { set({ error: 'Firebase isn’t set up yet, so no code can be sent.' }); return false; } return true; };
   on('toCode', () => { readDetails(); const e = validDetails(true); if (e) return set({ error: e }); if (needAuth()) sendText(); });
-  on('toEmail', () => { if (document.getElementById('email')) readDetails(); const e = validDetails(true); if (e) return set({ step: 'details', error: e }); if (needAuth()) sendEmailLink(); });
+  on('toEmail', () => { localStorage.removeItem('oldify-signin-mode'); if (document.getElementById('email')) readDetails(); const e = validDetails(true); if (e) return set({ step: 'details', error: e }); if (needAuth()) sendEmailLink(); });
   on('verify', () => checkCode((document.getElementById('code').value || '').replace(/\D/g, '')));
   on('resend', () => sendText());
   const code = document.getElementById('code');
@@ -249,14 +279,24 @@ function bind() {
     set({ step: 'done', error: '' });
   });
   on('toHome', () => set({ step: 'home' }));
+  on('signoutStart', async () => { await signOut(auth); set({ step: 'welcome', error: '' }); });
+  on('signinKnown', () => { state.email = saved.email; localStorage.setItem('oldify-signin-mode', 'return'); sendEmailLink(); });
+  on('signinSend', () => {
+    const email = (document.getElementById('email').value || '').trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return set({ error: 'Please check your email. It should look like name@example.com.' });
+    state.email = email; localStorage.setItem('oldify-signin-mode', 'return'); sendEmailLink();
+  });
 }
 
 (async function start() {
+  if (!configured) { state.step = 'welcome'; render(); return; }
   render();
-  if (!configured) return;
   const handled = await finishEmailLink();
   if (handled) return;
+  let first = true;
   onAuthStateChanged(auth, (user) => {
-    if (user && (state.step === 'welcome')) set({ step: 'home' });
+    if (!first) return;
+    first = false;
+    set({ step: user ? 'signedIn' : 'welcome' });
   });
 })();
