@@ -258,6 +258,20 @@ export function mountHome(root, { name, onSignOut }) {
       ${list.length ? list.map((g) => `<button class="guide" data-guide="${g.i}"><strong>${esc(g.title)}</strong><small>${TOPICS[g.topic]} · ${g.steps.length} steps</small></button>`).join('') : '<p>No guide for that yet. Try another word, or text a family helper.</p>'}`;
   }
 
+  // Add-to-calendar links (one hour long).
+  const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  function googleCalLink(e) {
+    const a = new Date(e.when), b = new Date(a.getTime() + 60 * 60 * 1000);
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + stamp(a) + '/' + stamp(b) + (e.place ? '&location=' + encodeURIComponent(e.place) : '') + '&details=' + encodeURIComponent('Added from Oldify');
+  }
+  function icsLink(e) {
+    const a = new Date(e.when), b = new Date(a.getTime() + 60 * 60 * 1000);
+    const x = (t) => String(t).replace(/[\\,;]/g, (c) => '\\' + c).replace(/\n/g, ' ');
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Oldify//EN', 'BEGIN:VEVENT', 'UID:' + e.id + '@oldify', 'DTSTAMP:' + stamp(new Date()), 'DTSTART:' + stamp(a), 'DTEND:' + stamp(b), 'SUMMARY:' + x(e.title), e.place ? 'LOCATION:' + x(e.place) : '', 'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:' + x(e.title), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+    return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics);
+  }
+  const calButtons = (e) => `<div class="row small-row"><a class="button secondary" target="_blank" rel="noopener" href="${googleCalLink(e)}">Add to Google Calendar</a><a class="button secondary" download="${esc(e.title.replace(/[^\w ]+/g, '').trim() || 'appointment')}.ics" href="${icsLink(e)}">Add to iPhone Calendar</a></div>`;
+
   function calView() {
     const evs = upcoming();
     const notifOk = 'Notification' in window && Notification.permission === 'granted';
@@ -265,7 +279,7 @@ export function mountHome(root, { name, onSignOut }) {
     return `
       <h1>My calendar</h1>
       <p>${notifOk ? 'Oldify reminds you 1 hour before each appointment while Oldify is open.' : 'Turn on notifications to get reminders.'}</p>
-      ${evs.length ? evs.map((e) => { const f = fmt(e.when); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div><strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${tellFam.length ? `<a class="button primary-link" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
+      ${evs.length ? evs.map((e) => { const f = fmt(e.when); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div><strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${calButtons(e)}${tellFam.length ? `<a class="button primary-link" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
       ${evs.length && st.family.length && !tellFam.length ? '<p class="small">To use Tell my family, go to Family and let someone get appointment reminders.</p>' : ''}
       ${st.addingEv ? `
         <section class="form">
