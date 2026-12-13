@@ -86,6 +86,8 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 
 const canShareScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
 
+import * as gcal from './gcal.js';
+
 // ---------- Screen ----------
 export function mountHome(root, { name, onSignOut }) {
   const st = {
@@ -94,6 +96,7 @@ export function mountHome(root, { name, onSignOut }) {
     pay: { to: '', amount: '', how: '', who: '', rush: false, secret: false }, payResult: null,
     topic: 'all', query: '', guide: null, step: 0,
     events: load('oldify-events', []), addingEv: false,
+    gEvents: load('oldify-gcal', []), gOn: !!load('oldify-gcal-on', false) && gcal.gcalReady(), gDeletes: load('oldify-gcal-del', []), gSync: load('oldify-gcal-time', 0), gBusy: false,
     family: load('oldify-family', []), famForm: null, editFam: null,
     msg: '',
     browser: null,
@@ -101,21 +104,21 @@ export function mountHome(root, { name, onSignOut }) {
     showInstall: !isStandalone() && Date.now() > (load('oldify-install-later', 0) || 0)
   };
   let msgTimer;
-  const flash = (m) => { st.msg = m; draw(); clearTimeout(msgTimer); msgTimer = setTimeout(() => { st.msg = ''; draw(); }, 5000); };
+  const flash = (m) => { st.msg = m; draw(); clearTimeout(msgTimer); msgTimer = setTimeout(() => { st.msg = ''; const t = root.querySelector('.toast'); if (t) t.remove(); }, 5000); };
   const go = (patch) => { Object.assign(st, patch); draw(); window.scrollTo(0, 0); };
   const say = (t) => { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } catch {} };
   const smsLink = (phone, body) => 'sms:' + phone.replace(/[^\d+]/g, '') + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(body);
 
   function upcoming() {
     const now = Date.now() - 60 * 60 * 1000;
-    return st.events.filter((e) => new Date(e.when).getTime() >= now).sort((a, b) => (a.when < b.when ? -1 : 1));
+    return st.events.concat(st.gOn ? st.gEvents : []).filter((e) => new Date(e.when).getTime() >= now).sort((a, b) => (a.when < b.when ? -1 : 1));
   }
-  function fmt(when) {
+  function fmt(when, allDay) {
     const d = new Date(when);
     return {
       mon: d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase(),
       day: d.getDate(),
-      long: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+      long: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + (allDay ? ', all day' : ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }))
     };
   }
   // Reminders fire while Oldify is open: one hour before each appointment.
@@ -123,7 +126,7 @@ export function mountHome(root, { name, onSignOut }) {
   function scheduleReminders() {
     timers.splice(0).forEach(clearTimeout);
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
-    upcoming().forEach((e) => {
+    upcoming().filter((e) => !e.allDay).forEach((e) => {
       const ms = new Date(e.when).getTime() - 60 * 60 * 1000 - Date.now();
       if (ms > 0 && ms < 2 ** 31 - 1) timers.push(setTimeout(() => (window.oldifyNotify || ((t, b) => new Notification(t, { body: b })))('Coming up in 1 hour', e.title + (e.place ? ' at ' + e.place : '')), ms));
     });
@@ -184,7 +187,7 @@ export function mountHome(root, { name, onSignOut }) {
     const next = upcoming()[0];
     return installCard() + `
       <section class="hero"><h1>Hello, ${esc(name || 'friend')}</h1><p>Oldify is here to help you stay safe and get things done.</p></section>
-      ${next ? `<button class="nextup" data-tab="cal"><span class="date"><b>${fmt(next.when).mon}</b><strong>${fmt(next.when).day}</strong></span><span><small>NEXT UP</small><br><strong>${esc(next.title)}</strong><br>${esc(fmt(next.when).long)}</span></button>` : ''}
+      ${next ? `<button class="nextup" data-tab="cal"><span class="date"><b>${fmt(next.when, next.allDay).mon}</b><strong>${fmt(next.when, next.allDay).day}</strong></span><span><small>NEXT UP</small><br><strong>${esc(next.title)}</strong><br>${esc(fmt(next.when, next.allDay).long)}</span></button>` : ''}
       <div class="tiles">
         <button data-tab="check"><span class="ico">?</span>Is this real?</button>
         <button data-tab="help"><span class="ico">i</span>Help me do something</button>
@@ -272,6 +275,38 @@ export function mountHome(root, { name, onSignOut }) {
   }
   const calButtons = (e) => `<div class="row small-row"><a class="button secondary" target="_blank" rel="noopener" href="${googleCalLink(e)}">Add to Google Calendar</a><a class="button secondary" download="${esc(e.title.replace(/[^\w ]+/g, '').trim() || 'appointment')}.ics" href="${icsLink(e)}">Add to iPhone Calendar</a></div>`;
 
+  function googleBox() {
+    if (!gcal.gcalReady()) return '';
+    if (!st.gOn) return `<section class="form"><h2>Google Calendar</h2><p>See your Google Calendar here, and send Oldify appointments there automatically.</p><button class="primary" id="gConnect" ${st.gBusy ? 'disabled' : ''}>${st.gBusy ? 'Connecting…' : 'Connect Google Calendar'}</button></section>`;
+    const when = st.gSync ? new Date(st.gSync).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+    const waiting = st.gDeletes.length + st.events.filter((e) => !e.gid && new Date(e.when).getTime() >= Date.now()).length;
+    return `<section class="gbox"><div><strong>Google Calendar connected</strong><br><small>${st.gBusy ? 'Syncing…' : when ? 'Last synced at ' + when : 'Not synced yet'}${waiting && !st.gBusy ? ` · ${waiting} change${waiting > 1 ? 's' : ''} waiting` : ''}</small></div>
+      <div class="row small-row"><button class="secondary" id="gSync" ${st.gBusy ? 'disabled' : ''}>Sync now</button><button class="link" id="gOff">Disconnect</button></div></section>`;
+  }
+  function saveCal() {
+    store('oldify-events', st.events); store('oldify-gcal', st.gEvents); store('oldify-gcal-del', st.gDeletes); store('oldify-gcal-time', st.gSync);
+  }
+  // fromTap: a button was pressed, so Google may show its sign-in window.
+  const softDraw = () => { if (!st.addingEv && !st.famForm) draw(); };
+  async function runSync(fromTap, firstTime) {
+    if (st.gBusy) return;
+    st.gBusy = true; if (st.tab === 'cal') softDraw();
+    try {
+      if (!gcal.hasToken()) {
+        if (!fromTap) throw Object.assign(new Error(''), { quiet: true });
+        await gcal.loadGoogle(); await gcal.signIn(firstTime);
+      }
+      if (firstTime) { st.gOn = true; store('oldify-gcal-on', true); }
+      st.gEvents = await gcal.sync(st.events, st.gDeletes);
+      st.gSync = Date.now(); saveCal(); scheduleReminders();
+      st.gBusy = false; if (fromTap) flash(firstTime ? 'Google Calendar is connected.' : 'Your calendar is up to date.'); else if (st.tab === 'cal' || st.tab === 'home') softDraw();
+    } catch (err) {
+      st.gBusy = false; saveCal();
+      if (err.quiet) { if (st.tab === 'cal') softDraw(); return; }
+      flash(err.message || 'Couldn’t sync with Google Calendar.');
+    }
+  }
+
   function calView() {
     const evs = upcoming();
     const notifOk = 'Notification' in window && Notification.permission === 'granted';
@@ -279,7 +314,8 @@ export function mountHome(root, { name, onSignOut }) {
     return `
       <h1>My calendar</h1>
       <p>${notifOk ? 'Oldify reminds you 1 hour before each appointment while Oldify is open.' : 'Turn on notifications to get reminders.'}</p>
-      ${evs.length ? evs.map((e) => { const f = fmt(e.when); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div><strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${calButtons(e)}${tellFam.length ? `<a class="button primary-link" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
+      ${googleBox()}
+      ${evs.length ? evs.map((e) => { const f = fmt(e.when, e.allDay); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div>${e.google ? '<span class="gtag">Google Calendar</span><br>' : ''}<strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${st.gOn ? '' : calButtons(e)}${tellFam.length ? `<a class="button primary-link" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
       ${evs.length && st.family.length && !tellFam.length ? '<p class="small">To use Tell my family, go to Family and let someone get appointment reminders.</p>' : ''}
       ${st.addingEv ? `
         <section class="form">
@@ -359,7 +395,7 @@ export function mountHome(root, { name, onSignOut }) {
   function bind() {
     const $ = (id) => document.getElementById(id);
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
-    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false })));
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false }); if (b.dataset.tab === 'cal' && st.gOn && Date.now() - st.gSync > 60000) runSync(false); }));
     root.querySelectorAll('[data-browser]').forEach((x) => x.addEventListener('click', () => { st.browser = x.dataset.browser; draw(); }));
     on('installLater', () => { store('oldify-install-later', Date.now() + 3 * 24 * 60 * 60 * 1000); st.showInstall = false; draw(); });
     on('installNow', async () => { if (!installPrompt) return; installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === 'accepted') { st.showInstall = false; flash('Oldify was added to your Home Screen.'); } else draw(); });
@@ -382,14 +418,24 @@ export function mountHome(root, { name, onSignOut }) {
     on('prev', () => go(st.step === 0 ? { guide: null } : { step: st.step - 1 }));
     on('next', () => { const g = GUIDES[st.guide]; if (st.step < g.steps.length - 1) go({ step: st.step + 1 }); else { go({ guide: null, step: 0 }); flash('Well done! You can come back any time.'); } });
     on('evAdd', () => go({ addingEv: true }));
+    on('gConnect', () => runSync(true, true));
+    on('gSync', () => runSync(true, false));
+    on('gOff', () => { gcal.disconnect(); st.gOn = false; st.gEvents = []; store('oldify-gcal-on', false); saveCal(); draw(); flash('Google Calendar is disconnected. Your Oldify appointments stay here.'); });
     on('evCancel', () => go({ addingEv: false }));
     on('evSave', () => {
       const title = $('evTitle').value.trim(), date = $('evDate').value, time = $('evTime').value;
       if (!title || !date || !time) return flash('Please type what it is, the day and the time.');
       st.events.push({ id: String(Date.now()), title, when: date + 'T' + time, place: $('evPlace').value.trim() });
       store('oldify-events', st.events); scheduleReminders(); go({ addingEv: false }); flash('Saved to your calendar.');
+      if (st.gOn) runSync(false);
     });
-    root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { st.events = st.events.filter((e) => e.id !== b.dataset.del); store('oldify-events', st.events); scheduleReminders(); draw(); }));
+    root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
+      const id = b.dataset.del, ev = st.events.concat(st.gEvents).find((e) => e.id === id);
+      if (ev && ev.gid && st.gOn) st.gDeletes.push(ev.gid);
+      st.events = st.events.filter((e) => e.id !== id); st.gEvents = st.gEvents.filter((e) => e.id !== id);
+      saveCal(); scheduleReminders(); draw();
+      if (st.gOn) runSync(false);
+    }));
     const readForm = () => {
       const f = st.famForm; if (!f || !$('fName')) return;
       f.name = $('fName').value; f.phone = $('fPhone').value; f.rel = $('fRel').value;
@@ -444,4 +490,5 @@ export function mountHome(root, { name, onSignOut }) {
 
   scheduleReminders();
   draw();
+  if (st.gOn) { gcal.loadGoogle().catch(() => {}); runSync(false); }
 }

@@ -92,3 +92,5 @@ a.button.primary-link{background:var(--blue);color:#fff;margin-top:8px;min-heigh
 .danger{border:none;background:#B3261E;color:#fff}
 .linkbox{font-size:.85em;word-break:break-all;background:#fff;border:2px solid var(--line);border-radius:12px;padding:10px}
 .pill.sharing{background:#B3261E;color:#fff;border:none;min-height:0;font-size:.85em;padding:6px 12px}
+.gbox{background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.gtag{display:inline-block;background:#E8F0FE;color:#1A56C9;border-radius:999px;padding:2px 10px;font-size:.75em;font-weight:700}
