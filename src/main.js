@@ -163,7 +163,7 @@ function render() {
   if (s.step === 'home') {
     app.classList.add('home');
     const who = (auth && auth.currentUser) || {};
-    mountHome(app, { name: s.name || who.displayName || '', onSignOut: async () => { await signOut(auth); app.classList.remove('home'); set({ step: 'welcome', confirmation: null, perms: {} }); } });
+    mountHome(app, { name: s.name || who.displayName || saved.name || '', onSignOut: async () => { await signOut(auth); app.classList.remove('home'); set({ step: 'welcome', confirmation: null, perms: {} }); } });
     return;
   }
   app.classList.remove('home');
@@ -336,7 +336,7 @@ function bind() {
   onAuthStateChanged(auth, (user) => {
     if (!first) return;
     first = false;
-    set({ step: user ? 'signedIn' : 'welcome' });
+    set({ step: user ? 'home' : 'welcome' }); // signed in already: go straight to the home screen
   });
 })();
 if (import.meta.env.DEV) window.__oldifySet = set;
