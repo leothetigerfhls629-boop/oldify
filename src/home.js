@@ -58,7 +58,6 @@ const GUIDES = [
 // ---------- Add to Home Screen ----------
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-const inSafari = isIOS && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA/.test(navigator.userAgent);
 let installPrompt = null; // Android/Chrome offer their own Install button
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
 
@@ -71,6 +70,7 @@ export function mountHome(root, { name, onSignOut }) {
     events: load('oldify-events', []), addingEv: false,
     family: load('oldify-family', []), addingFam: false,
     msg: '',
+    browser: null,
     showInstall: !isStandalone() && Date.now() > (load('oldify-install-later', 0) || 0)
   };
   let msgTimer;
@@ -110,19 +110,45 @@ export function mountHome(root, { name, onSignOut }) {
     return `<nav class="tabs" aria-label="Main">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? 'on' : ''}" ${st.tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
   }
 
+  function detectBrowser() {
+    const ua = navigator.userAgent;
+    if (isIOS) return /CriOS/.test(ua) ? 'chrome' : /GSA/.test(ua) ? 'google' : /FxiOS|EdgiOS/.test(ua) ? 'other' : 'safari';
+    if (/Android/.test(ua)) return /SamsungBrowser/.test(ua) ? 'samsung' : /Chrome/.test(ua) ? 'chrome' : 'other';
+    return /Edg\//.test(ua) ? 'edge' : /Chrome/.test(ua) ? 'chrome' : /Safari/.test(ua) ? 'safari' : 'other';
+  }
+  const isAndroid = /Android/.test(navigator.userAgent);
+  const BROWSERS = isIOS ? [['safari', 'Safari'], ['chrome', 'Chrome'], ['google', 'Google app'], ['other', 'Another one']]
+    : isAndroid ? [['chrome', 'Chrome'], ['samsung', 'Samsung Internet'], ['other', 'Another one']]
+    : [['chrome', 'Chrome'], ['edge', 'Edge'], ['safari', 'Safari'], ['other', 'Another one']];
+  function installSteps(b) {
+    const share = 'the <strong>Share</strong> button (a square with an arrow pointing up)';
+    if (isIOS) {
+      if (b === 'safari') return [`Tap ${share}. It’s at the bottom of the screen, or next to the web address.`, 'Scroll down and tap <strong>Add to Home Screen</strong>.', 'Tap <strong>Add</strong>. Then open Oldify from its blue shield icon.'];
+      if (b === 'chrome') return [`Tap ${share} next to the web address at the top.`, 'Scroll down and tap <strong>Add to Home Screen</strong>.', 'Tap <strong>Add</strong>. Then open Oldify from its blue shield icon.', 'Don’t see Add to Home Screen? Use the Safari steps instead.'];
+      if (b === 'google') return ['The Google app can’t add apps to your Home Screen, so open Oldify in Safari first.', 'Tap the <strong>Share</strong> or <strong>•••</strong> button and choose <strong>Open in Safari</strong>.', 'Then tap Safari above for the next steps.'];
+      return [`Look for ${share} and tap it.`, 'Tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.', 'Can’t find it? Open this page in Safari and use the Safari steps.'];
+    }
+    if (isAndroid) {
+      if (b === 'samsung') return ['Tap the <strong>≡</strong> menu at the bottom.', 'Tap <strong>Add page to</strong>, then <strong>Home screen</strong>.', 'Tap <strong>Add</strong>. Then open Oldify from its new icon.'];
+      if (b === 'chrome') return ['Tap the <strong>⋮</strong> menu at the top right.', 'Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.', 'Tap <strong>Install</strong> or <strong>Add</strong>. Then open Oldify from its new icon.'];
+      return ['Open your browser’s menu.', 'Look for <strong>Add to Home screen</strong> or <strong>Install</strong>.', 'Can’t find it? Open this page in Chrome and use the Chrome steps.'];
+    }
+    if (b === 'chrome' || b === 'edge') return ['Look at the right end of the web address bar for a small <strong>Install</strong> icon (a screen with a down arrow) and click it.', 'No icon? Open the <strong>⋮</strong> or <strong>…</strong> menu and choose <strong>Install Oldify</strong> (sometimes under Cast, save and share or Apps).', 'Click <strong>Install</strong>. Oldify opens in its own window.'];
+    if (b === 'safari') return ['Click <strong>File</strong> in the menu bar at the top.', 'Click <strong>Add to Dock</strong>.', 'Click <strong>Add</strong>. Oldify appears in your Dock.'];
+    return ['Open your browser’s menu.', 'Look for <strong>Install</strong> or <strong>Add to Home Screen</strong>.', 'Can’t find it? Open this page in Chrome and use the Chrome steps.'];
+  }
+
   function installCard() {
     if (!st.showInstall) return '';
-    let how;
-    if (isIOS && !inSafari) how = `<p>First open this page in <strong>Safari</strong>: tap the <strong>•••</strong> or Share button and choose <strong>Open in Safari</strong>. Then:</p>`;
-    else how = '';
-    const steps = isIOS
-      ? `<ol><li>Tap the <strong>Share</strong> button. It’s a square with an arrow pointing up, at the bottom or top of the screen.</li><li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. Then open Oldify from its blue shield icon.</li></ol>`
-      : installPrompt ? '' : `<ol><li>Tap the browser’s <strong>⋮</strong> menu.</li><li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li><li>Open Oldify from its new icon.</li></ol>`;
+    const b = st.browser || detectBrowser();
+    const showPrompt = installPrompt && (b === detectBrowser());
     return `<section class="install" aria-label="Add Oldify to your Home Screen">
-      <h2>Put Oldify on your Home Screen</h2>
+      <h2>${isIOS || isAndroid ? 'Put Oldify on your Home Screen' : 'Install Oldify on this computer'}</h2>
       <p>Then it opens like a real app with its own icon, and it can send you warnings and reminders.</p>
-      ${how}${steps}
-      ${installPrompt ? '<button class="primary" id="installNow">Add Oldify to my Home Screen</button>' : ''}
+      <div style="font-weight:700">Which browser are you using?</div>
+      <div class="chips">${BROWSERS.map(([k, l]) => `<button data-browser="${k}" aria-pressed="${b === k}" class="${b === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${showPrompt ? '<button class="primary" id="installNow">Add Oldify now</button><p class="small">Or do it yourself:</p>' : ''}
+      <ol>${installSteps(b).map((x) => `<li>${x}</li>`).join('')}</ol>
       <button class="link" id="installLater">Not now</button>
     </section>`;
   }
@@ -223,6 +249,7 @@ export function mountHome(root, { name, onSignOut }) {
     const $ = (id) => document.getElementById(id);
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
     root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false, addingFam: false })));
+    root.querySelectorAll('[data-browser]').forEach((x) => x.addEventListener('click', () => { st.browser = x.dataset.browser; draw(); }));
     on('installLater', () => { store('oldify-install-later', Date.now() + 3 * 24 * 60 * 60 * 1000); st.showInstall = false; draw(); });
     on('installNow', async () => { if (!installPrompt) return; installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === 'accepted') { st.showInstall = false; flash('Oldify was added to your Home Screen.'); } else draw(); });
     on('toggleBig', () => { st.big = !st.big; store('oldify-big', st.big); draw(); });
