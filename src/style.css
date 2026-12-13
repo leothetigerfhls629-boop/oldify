@@ -98,3 +98,6 @@ a.button.primary-link{background:var(--blue);color:#fff;margin-top:8px;min-heigh
 .pill.helping{background:#E8F0FE;color:#1A56C9}
 .helperstatus{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .alertrow{background:#fff;border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px}
+.google{border:2px solid #1F1F1F;background:#fff;color:#1F1F1F;display:flex;align-items:center;justify-content:center;gap:12px}
+.google .g{font-family:Arial,sans-serif;font-weight:700;font-size:1.25em;color:#4285F4}
+.center-text{text-align:center;margin:4px 0}

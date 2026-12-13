@@ -1,7 +1,9 @@
 import { initializeApp } from 'firebase/app';
 import {
   getAuth, RecaptchaVerifier, signInWithPhoneNumber, onAuthStateChanged, updateProfile,
-  sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut
+  connectAuthEmulator, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut,
+  GoogleAuthProvider, signInWithPopup, getAdditionalUserInfo,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail
 } from 'firebase/auth';
 import { firebaseConfig } from './firebase-config.js';
 import { mountHome } from './home.js';
@@ -35,6 +37,7 @@ let auth = null;
 if (configured) {
   auth = getAuth(initializeApp(firebaseConfig));
   auth.useDeviceLanguage();
+  if (import.meta.env.DEV && localStorage.getItem('oldify-emu')) connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true });
 }
 
 const state = {
@@ -66,6 +69,10 @@ function friendlyError(e) {
   if (c.includes('too-many-requests') || c.includes('quota-exceeded')) return 'Too many tries. Please wait a few minutes and try again.';
   if (c.includes('billing-not-enabled') || c.includes('operation-not-allowed')) return 'BILLING';
   if (c.includes('invalid-email')) return 'That email doesn’t look right. Please check it.';
+  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'That email and password don’t match. If you’ve never made a password, tap "Make or reset my password".';
+  if (c.includes('email-already-in-use')) return 'There’s already an Oldify account with that email. Go back and tap Sign in.';
+  if (c.includes('weak-password')) return 'Please use a longer password, at least 6 letters or numbers.';
+  if (c.includes('popup-blocked')) return 'Your browser blocked the Google window. Please tap the button again.';
   if (c.includes('invalid-action-code')) return 'That email link has expired or was already used. Please ask for a new one.';
   return 'Something went wrong (' + (c || 'unknown') + '). Please try again.';
 }
@@ -134,6 +141,59 @@ async function sendEmailLink() {
   } catch (e) {
     const msg = friendlyError(e);
     set({ busy: false, error: msg === 'BILLING' ? 'Email sign-in is not turned on yet in Firebase (Authentication › Sign-in method › Email/Password › Email link).' : msg });
+  }
+}
+
+function rememberUser(user) {
+  if (!state.name && user.displayName) state.name = user.displayName.split(' ')[0];
+  Object.assign(saved, { email: user.email || saved.email, name: state.name || saved.name || '' });
+  localStorage.setItem('oldify-profile', JSON.stringify(saved));
+}
+
+async function signInGoogle() {
+  set({ busy: true, error: '' });
+  try {
+    const cred = await signInWithPopup(auth, new GoogleAuthProvider());
+    const isNew = !!(getAdditionalUserInfo(cred) || {}).isNewUser;
+    rememberUser(cred.user);
+    state.method = 'google'; state.busy = false;
+    await afterSignedIn(cred.user, { returning: !isNew });
+  } catch (e) {
+    const c = (e && e.code) || '';
+    if (c.includes('popup-closed') || c.includes('cancelled-popup')) return set({ busy: false });
+    set({ busy: false, error: c.includes('operation-not-allowed') ? 'Google sign-in is not turned on yet in Firebase (Authentication › Sign-in method › Google).' : friendlyError(e) });
+  }
+}
+
+async function passwordAuth(create) {
+  const email = ((document.getElementById('pwEmail') || {}).value || '').trim();
+  const pw = (document.getElementById('pw') || {}).value || '';
+  if (!/^\S+@\S+\.\S+$/.test(email)) return set({ error: 'Please check your email. It should look like name@example.com.' });
+  if (pw.length < 6) return set({ email, error: 'Please type your password (at least 6 letters or numbers).' });
+  if (create) { readDetails(); state.email = email; const e = validDetails(true); if (e) return set({ error: e }); }
+  set({ busy: true, error: '', email });
+  try {
+    const cred = create ? await createUserWithEmailAndPassword(auth, email, pw) : await signInWithEmailAndPassword(auth, email, pw);
+    if (create && state.name) await updateProfile(cred.user, { displayName: state.name });
+    rememberUser(cred.user);
+    state.method = 'password'; state.busy = false;
+    await afterSignedIn(cred.user, { returning: !create });
+  } catch (e) {
+    const c = (e && e.code) || '';
+    set({ busy: false, error: c.includes('operation-not-allowed') ? 'Password sign-in is not turned on yet in Firebase (Authentication › Sign-in method › Email/Password).' : friendlyError(e) });
+  }
+}
+
+async function resetPassword() {
+  const email = ((document.getElementById('pwEmail') || {}).value || '').trim();
+  if (!/^\S+@\S+\.\S+$/.test(email)) return set({ error: 'Type your email first, then tap this again.' });
+  set({ busy: true, error: '', email });
+  try {
+    await sendPasswordResetEmail(auth, email, { url: location.origin + location.pathname });
+    set({ busy: false, step: 'pwSent' });
+  } catch (e) {
+    const c = (e && e.code) || '';
+    set({ busy: false, error: c.includes('user-not-found') ? 'We couldn’t find an Oldify account with that email. Please check it, or go back and create an account.' : friendlyError(e) });
   }
 }
 
@@ -217,7 +277,7 @@ function render() {
   app.classList.remove('home');
   const err = s.error ? `<div class="alert" role="alert">${esc(s.error)}</div>` : '';
   let h = '';
-  if (s.helperPreview && ['welcome', 'signin', 'details', 'checkEmail'].includes(s.step)) {
+  if (s.helperPreview && ['welcome', 'signin', 'details', 'checkEmail', 'pwSignin', 'pwSent'].includes(s.step)) {
     h += `<div class="info">You’re signing in to help <strong>${esc(s.helperPreview.ownerName)}</strong> on Oldify.</div>`;
   }
   if (!configured) {
@@ -237,15 +297,18 @@ function render() {
   } else if (s.step === 'welcome') {
     h += known ? `<div class="center">
       <h1>Welcome back${saved.name ? ', ' + esc(saved.name) : ''}!</h1>
-      <p>Sign in to Oldify. We’ll email you a link, so there’s no password to remember.</p>
+      <p>Sign in to Oldify.</p>
       ${err}
-      <button class="primary" id="signinKnown" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Sending…' : 'Sign in as ' + esc(saved.email)}</button>
-      <button class="secondary" data-go="signin">Use a different email</button>
+      <button class="google" id="google" ${s.busy ? 'disabled' : ''}><span class="g">G</span> Continue with Google</button>
+      <button class="secondary" data-go="pwSignin">Sign in with email and password</button>
+      <button class="link" id="signinKnown" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Sending…' : 'Email a sign-in link to ' + esc(saved.email)}</button>
       <button class="link" data-go="details">Create a new account</button>
     </div>` : `<div class="center">
       <h1>Welcome to Oldify</h1>
       <p>Oldify watches for scams, helps when you get stuck, and keeps your family in the loop.</p>
-      <button class="primary" data-go="signin">Sign in</button>
+      ${err}
+      <button class="google" id="google" ${s.busy ? 'disabled' : ''}><span class="g">G</span> Continue with Google</button>
+      <button class="secondary" data-go="pwSignin">Sign in with email and password</button>
       <button class="secondary" data-go="details">Create an account</button>
       <p class="small">New here? Creating an account takes about 2 minutes. You can ask family to help.</p>
       <p class="small"><a href="./get/">About Oldify</a> · <a href="./privacy/">Privacy policy</a></p>
@@ -257,15 +320,34 @@ function render() {
       ${err}
       <button class="primary" id="signinSend" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Sending…' : 'Email me a sign-in link'}</button>
       <button class="link" data-go="welcome">Back</button>`;
+  } else if (s.step === 'pwSignin') {
+    h += `<h1>Sign in</h1>
+      <label>Your email<input id="pwEmail" type="email" autocomplete="username" placeholder="name@example.com" value="${esc(s.email || saved.email || '')}"></label>
+      <label>Your password<input id="pw" type="password" autocomplete="current-password"></label>
+      ${err}
+      <button class="primary" id="pwGo" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Signing in…' : 'Sign in'}</button>
+      <button class="secondary" id="pwReset" ${s.busy ? 'disabled' : ''}>Make or reset my password</button>
+      <p class="small">Never made a password? Tap the button above and we’ll email you a link to make one.</p>
+      <button class="link" data-go="welcome">Back</button>`;
+  } else if (s.step === 'pwSent') {
+    h += `<h1>Check your email</h1>
+      <p>We sent a link to <strong>${esc(s.email)}</strong>. Tap it, type a new password, then come back here and sign in with it.</p>
+      <p>Can’t find it? Look in your junk or spam folder.</p>
+      <button class="primary" data-go="pwSignin">I made my password, sign in</button>
+      <button class="link" data-go="welcome">Back</button>`;
   } else if (s.step === 'details') {
     h += `<div class="step">Step 1 of 3</div>
       <h1>Tell us about you</h1>
-      <p>We’ll email you a sign-in link to make sure it’s really you. Your phone number is saved so family and Oldify can reach you.</p>
+      <p>Your phone number is saved so family and Oldify can reach you.</p>
       <label>Your first name<input id="name" autocomplete="given-name" value="${esc(s.name)}"></label>
       <label>Your phone number<input id="phone" type="tel" autocomplete="tel" placeholder="(555) 123-4567" value="${esc(s.phone)}"></label>
-      <label>Your email<input id="email" type="email" autocomplete="email" placeholder="name@example.com" value="${esc(s.email)}"></label>
       ${err}
-      <button class="primary" id="toEmail" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Sending…' : 'Email me a sign-in link'}</button>
+      <button class="google" id="googleNew" ${s.busy ? 'disabled' : ''}><span class="g">G</span> Continue with Google</button>
+      <p class="small center-text">or make a password</p>
+      <label>Your email<input id="pwEmail" type="email" autocomplete="username" placeholder="name@example.com" value="${esc(s.email)}"></label>
+      <label>Make a password<input id="pw" type="password" autocomplete="new-password" placeholder="At least 6 letters or numbers"></label>
+      <button class="primary" id="pwCreate" ${s.busy ? 'disabled' : ''}>${s.busy ? 'Creating…' : 'Create my account'}</button>
+      <button class="link" id="toEmail" ${s.busy ? 'disabled' : ''}>Email me a sign-in link instead</button>
       ${TEXT_CODES ? `<button class="secondary" id="toCode" ${s.busy ? 'disabled' : ''}>Text me a code instead</button>` : ''}
       <button class="link" data-go="welcome">Back</button>`;
   } else if (s.step === 'code') {
@@ -328,7 +410,7 @@ function render() {
 
 function readDetails() {
   const v = (id) => (document.getElementById(id) || {}).value || '';
-  Object.assign(state, { name: v('name').trim(), phone: v('phone').trim(), email: v('email').trim() });
+  Object.assign(state, { name: v('name').trim(), phone: v('phone').trim(), email: (v('email') || v('pwEmail')).trim() });
   saveProfile();
 }
 function validDetails(needPhone) {
@@ -343,7 +425,14 @@ function bind() {
   const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
   const needAuth = () => { if (!configured) { set({ error: 'Firebase isn’t set up yet, so no code can be sent.' }); return false; } return true; };
   on('toCode', () => { readDetails(); const e = validDetails(true); if (e) return set({ error: e }); if (needAuth()) sendText(); });
-  on('toEmail', () => { localStorage.removeItem('oldify-signin-mode'); if (document.getElementById('email')) readDetails(); const e = validDetails(true); if (e) return set({ step: 'details', error: e }); if (needAuth()) sendEmailLink(); });
+  on('toEmail', () => { localStorage.removeItem('oldify-signin-mode'); if (document.getElementById('name')) readDetails(); const e = validDetails(true); if (e) return set({ step: 'details', error: e }); if (needAuth()) sendEmailLink(); });
+  on('google', () => { if (needAuth()) signInGoogle(); });
+  on('googleNew', () => { readDetails(); if (!state.name) return set({ error: 'Please type your first name.' }); if (needAuth()) signInGoogle(); });
+  on('pwGo', () => { if (needAuth()) passwordAuth(false); });
+  on('pwCreate', () => { if (needAuth()) passwordAuth(true); });
+  on('pwReset', () => { if (needAuth()) resetPassword(); });
+  const pwIn = document.getElementById('pw');
+  if (pwIn) pwIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') (document.getElementById('pwGo') || document.getElementById('pwCreate')).click(); });
   on('verify', () => checkCode((document.getElementById('code').value || '').replace(/\D/g, '')));
   on('resend', () => sendText());
   const code = document.getElementById('code');
