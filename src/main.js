@@ -4,6 +4,7 @@ import {
   sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut
 } from 'firebase/auth';
 import { firebaseConfig } from './firebase-config.js';
+import { mountHome } from './home.js';
 
 const app = document.getElementById('app');
 // Texting codes needs Firebase's paid Blaze plan. Set to true once it's turned on.
@@ -132,6 +133,13 @@ async function finishEmailLink() {
 
 function render() {
   const s = state;
+  if (s.step === 'home') {
+    app.classList.add('home');
+    const who = (auth && auth.currentUser) || {};
+    mountHome(app, { name: s.name || who.displayName || '', onSignOut: async () => { await signOut(auth); app.classList.remove('home'); set({ step: 'welcome', confirmation: null, perms: {} }); } });
+    return;
+  }
+  app.classList.remove('home');
   const err = s.error ? `<div class="alert" role="alert">${esc(s.error)}</div>` : '';
   let h = '';
   if (!configured) {
@@ -199,7 +207,7 @@ function render() {
       <h1>You’re all set, ${esc(s.name || who.displayName || 'friend')}!</h1>
       <div class="ok">Signed in with ${esc(who.phoneNumber || who.email || 'your account')}</div>
       <p>Oldify is now watching out for you. If anything looks risky, it will warn you in big, plain words.</p>
-      <button class="secondary" id="signout">Sign out</button>
+      <button class="primary" id="toHome">Go to my home screen</button>
     </div>`;
   }
   app.innerHTML = h;
@@ -240,7 +248,7 @@ function bind() {
     if (miss.length) return set({ error: 'Oldify can’t warn you without: ' + miss.map((p) => p.title).join(', ') + '.' });
     set({ step: 'done', error: '' });
   });
-  on('signout', async () => { await signOut(auth); set({ step: 'welcome', confirmation: null, perms: {} }); });
+  on('toHome', () => set({ step: 'home' }));
 }
 
 (async function start() {
@@ -249,6 +257,6 @@ function bind() {
   const handled = await finishEmailLink();
   if (handled) return;
   onAuthStateChanged(auth, (user) => {
-    if (user && (state.step === 'welcome')) set({ step: 'done' });
+    if (user && (state.step === 'welcome')) set({ step: 'home' });
   });
 })();

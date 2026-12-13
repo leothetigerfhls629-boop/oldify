@@ -1,0 +1,239 @@
+// The signed-in part of Oldify: Home, Is this real?, Help, Calendar and Family.
+// Calendar and family are kept on this device (localStorage) for now.
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+// ---------- Is this real? ----------
+const RULES = [
+  [/gift ?card|itunes|google play card|steam card/, 'Asks for gift cards. Real companies and government offices never want payment in gift cards.'],
+  [/bitcoin|crypto|btc|wire transfer|zelle|western union|cash app|venmo/, 'Asks for crypto, wire or app payments, which are almost impossible to get back.'],
+  [/urgent|immediately|within 24|right away|final notice|act now|suspended|locked|expire/, 'Tries to rush you. Scammers want you to act before you think.'],
+  [/click|tap here|https?:|www\.|\.co\b|\.xyz|\.top\b|bit\.ly|tinyurl/, 'Has a link. Go to the company’s website or app yourself instead of tapping it.'],
+  [/virus|infected|hacked|microsoft|apple support|tech support|call this number|call us now/, 'Says your device has a problem and gives a number to call. That is a classic trick.'],
+  [/grandma|grandpa|bail|jail|don.t tell (mom|dad)|accident|new number/, 'Someone "family" in trouble or with a new number asking for money. Call them on their usual number first.'],
+  [/social security|medicare|irs|warrant|police|arrest|lawsuit/, 'Pretends to be the government or police. They write letters and never threaten you by text or phone.'],
+  [/password|verify your account|confirm your identity|code we sent|one.time code|pin\b|ssn/, 'Asks for a password, code or ID number. Never share these with anyone who contacts you.'],
+  [/won|winner|prize|lottery|congratulations|sweepstakes/, 'Says you won something you never entered.'],
+  [/toll|unpaid|package (is )?on hold|delivery fee|redeliver/, 'An unpaid toll or delivery fee text. These are some of the most common scams right now.']
+];
+function checkText(t) {
+  const s = (t || '').toLowerCase();
+  if (!s.trim()) return null;
+  const reasons = RULES.filter((r) => r[0].test(s)).map((r) => r[1]);
+  if (reasons.length >= 2) return { kind: 'scam', title: 'This looks like a scam', sub: 'Don’t reply, tap links, call back or pay.', reasons };
+  if (reasons.length === 1) return { kind: 'careful', title: 'Be careful', sub: 'Something here is a warning sign.', reasons };
+  return { kind: 'ok', title: 'This looks OK', sub: 'We didn’t spot common scam signs.', reasons: ['If you still feel unsure, ask a family helper before doing anything.'] };
+}
+
+// ---------- Help guides ----------
+const TOPICS = { all: 'All', calls: 'Calls & texts', photos: 'Photos', video: 'Video calls', settings: 'Phone settings', money: 'Apps & money', health: 'Health', safety: 'Staying safe' };
+const G = (topic, title, steps) => ({ topic, title, steps });
+const GUIDES = [
+  G('calls', 'Call someone in my contacts', ['Tap the green Phone app.', 'Tap Contacts at the bottom.', 'Tap the person’s name.', 'Tap the phone button next to their number.']),
+  G('calls', 'Send a text message', ['Open the Messages app. It looks like a speech bubble.', 'Tap the pencil button to start a new message.', 'Type the person’s name and tap it.', 'Tap the box at the bottom and type your message.', 'Tap the arrow to send it.']),
+  G('calls', 'Send a voice message', ['Open the Messages app and tap the person’s name.', 'Press and hold the microphone button.', 'Keep holding while you talk.', 'Let go to send it.']),
+  G('calls', 'Listen to my voicemail', ['Open the Phone app.', 'Tap Voicemail at the bottom.', 'Tap the message you want to hear.', 'Tap Play. Tap Speaker if it is too quiet.']),
+  G('calls', 'Block a number that keeps calling', ['Open the Phone app and tap Recents.', 'Tap the small i next to the number.', 'Scroll down and tap Block this caller.', 'Tap Block again to be sure.']),
+  G('photos', 'Send a photo to family', ['Open the Photos app.', 'Tap the photo you want to send so it fills the screen.', 'Tap the Share button. It looks like a square with an arrow.', 'Tap the name of the person you want to send it to.']),
+  G('photos', 'Take a photo or selfie', ['Open the Camera app.', 'To take a selfie, tap the button with two curved arrows.', 'Hold the phone steady and smile.', 'Tap the big white circle.']),
+  G('photos', 'Find an old photo', ['Open the Photos app.', 'Tap Search.', 'Type a word like beach, Christmas or a person’s name.', 'Tap a photo to see it big.']),
+  G('photos', 'Delete a photo', ['Open the Photos app and tap the photo.', 'Tap the trash can button.', 'Tap Delete Photo to be sure.', 'Changed your mind? It stays in Recently Deleted for 30 days.']),
+  G('video', 'Join a video doctor visit', ['Find the text or email from your doctor’s office.', 'Tap the link that says Join visit.', 'If asked, tap Allow so the doctor can see and hear you.', 'Hold the phone at eye level and wait for the doctor.']),
+  G('video', 'Video call my grandkids', ['Open the FaceTime or WhatsApp app.', 'Tap your grandchild’s name.', 'Tap the video camera button.', 'Hold the phone in front of your face so they can see you.']),
+  G('video', 'Fix it when they can’t hear me', ['Look for a microphone button with a line through it.', 'Tap it once so the line goes away.', 'Hold the phone closer to your mouth.', 'Ask them: can you hear me now?']),
+  G('settings', 'Make the words bigger', ['Open Settings. It has a gray gear icon.', 'Tap Display (or Display & Brightness).', 'Tap Text Size or Font size.', 'Drag the slider to the right until the words are easy to read.']),
+  G('settings', 'Turn the volume up', ['Find the buttons on the side of the phone.', 'Press the top button a few times.', 'Watch the bar on the screen get longer.']),
+  G('settings', 'Connect to Wi-Fi', ['Open Settings.', 'Tap Wi-Fi.', 'Tap the name of your home network.', 'Type the password. It is often on a sticker on your internet box.', 'Tap Join.']),
+  G('settings', 'Charge my phone', ['Find your charger.', 'Plug the small end into the bottom of the phone.', 'A lightning bolt on the battery means it is charging.']),
+  G('money', 'Download an app safely', ['Open the App Store or Play Store. Only get apps from there.', 'Tap Search and type the app’s name.', 'Check the name and maker are right, and that it has lots of reviews.', 'Tap Get or Install.']),
+  G('money', 'Check my bank balance safely', ['Open your bank’s app. Never use a link from a text or email.', 'Sign in.', 'Your balance is at the top.', 'Close the app when you are done.']),
+  G('health', 'Set a pill reminder', ['Open the Clock app.', 'Tap Alarm, then the plus button.', 'Pick the time you take your pills.', 'Tap Label and type the pill name.', 'Tap Save.']),
+  G('health', 'Refill a prescription', ['Open your pharmacy’s app.', 'Tap Refill.', 'Pick the medicine you need.', 'Choose pick up or delivery and tap Submit.']),
+  G('safety', 'Know if a message is a scam', ['Is it rushing you, or asking for money, gift cards or a code?', 'Don’t tap any links in it.', 'Copy the message into Is this real? in Oldify.', 'Still unsure? Text a family helper from the Family screen.']),
+  G('safety', 'Make a strong password', ['Think of three random words, like teapot river garden.', 'Put them together with a number: TeapotRiverGarden7.', 'Use a different one for each important account.'])
+];
+
+// ---------- Screen ----------
+export function mountHome(root, { name, onSignOut }) {
+  const st = {
+    tab: 'home', big: load('oldify-big', false),
+    text: '', verdict: null,
+    topic: 'all', query: '', guide: null, step: 0,
+    events: load('oldify-events', []), addingEv: false,
+    family: load('oldify-family', []), addingFam: false,
+    msg: ''
+  };
+  let msgTimer;
+  const flash = (m) => { st.msg = m; draw(); clearTimeout(msgTimer); msgTimer = setTimeout(() => { st.msg = ''; draw(); }, 5000); };
+  const go = (patch) => { Object.assign(st, patch); draw(); window.scrollTo(0, 0); };
+  const say = (t) => { try { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(t)); } catch {} };
+  const smsLink = (phone, body) => 'sms:' + phone.replace(/[^\d+]/g, '') + (/iPhone|iPad|Mac/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(body);
+
+  function upcoming() {
+    const now = Date.now() - 60 * 60 * 1000;
+    return st.events.filter((e) => new Date(e.when).getTime() >= now).sort((a, b) => (a.when < b.when ? -1 : 1));
+  }
+  function fmt(when) {
+    const d = new Date(when);
+    return {
+      mon: d.toLocaleDateString(undefined, { month: 'short' }).toUpperCase(),
+      day: d.getDate(),
+      long: d.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    };
+  }
+  // Reminders fire while Oldify is open: one hour before each appointment.
+  const timers = [];
+  function scheduleReminders() {
+    timers.splice(0).forEach(clearTimeout);
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    upcoming().forEach((e) => {
+      const ms = new Date(e.when).getTime() - 60 * 60 * 1000 - Date.now();
+      if (ms > 0 && ms < 2 ** 31 - 1) timers.push(setTimeout(() => new Notification('Coming up in 1 hour', { body: e.title + (e.place ? ' at ' + e.place : '') }), ms));
+    });
+  }
+
+  function header() {
+    return `<header class="bar"><div class="logo">Oldify</div><div class="pill">Signed in</div></header>`;
+  }
+  function nav() {
+    const tabs = [['home', 'Home'], ['check', 'Check'], ['help', 'Help'], ['cal', 'Calendar'], ['family', 'Family']];
+    return `<nav class="tabs" aria-label="Main">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? 'on' : ''}" ${st.tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
+  }
+
+  function homeView() {
+    const next = upcoming()[0];
+    return `
+      <section class="hero"><h1>Hello, ${esc(name || 'friend')}</h1><p>Oldify is here to help you stay safe and get things done.</p></section>
+      ${next ? `<button class="nextup" data-tab="cal"><span class="date"><b>${fmt(next.when).mon}</b><strong>${fmt(next.when).day}</strong></span><span><small>NEXT UP</small><br><strong>${esc(next.title)}</strong><br>${esc(fmt(next.when).long)}</span></button>` : ''}
+      <div class="tiles">
+        <button data-tab="check"><span class="ico">?</span>Is this real?</button>
+        <button data-tab="help"><span class="ico">i</span>Help me do something</button>
+        <button data-tab="cal"><span class="ico">#</span>My calendar</button>
+        <button data-tab="family"><span class="ico">+</span>My family</button>
+        <button id="toggleBig" aria-pressed="${st.big}" class="${st.big ? 'dark' : ''}"><span class="ico">A</span>${st.big ? 'Easy mode is on' : 'Turn on easy mode'}</button>
+        <button id="signout"><span class="ico">&gt;</span>Sign out</button>
+      </div>`;
+  }
+
+  function checkView() {
+    const v = st.verdict;
+    return `
+      <h1>Is this real?</h1>
+      <label for="msg">Paste or type the message, email or website you’re not sure about.</label>
+      <textarea id="msg" rows="6">${esc(st.text)}</textarea>
+      <button class="primary" id="runCheck">Check it for me</button>
+      ${v ? `<section class="verdict ${v.kind}" role="status"><h2>${v.title}</h2><p>${v.sub}</p>${v.reasons.map((r) => `<div class="reason">${esc(r)}</div>`).join('')}</section>` : ''}
+      ${v && v.kind !== 'ok' && st.family.length ? `<a class="button secondary" href="${smsLink(st.family[0].phone, 'Hi ' + st.family[0].name + ', I got this message. Is it a scam?\n\n' + st.text.slice(0, 300))}">Ask ${esc(st.family[0].name)} about it</a>` : ''}
+      <p class="small">Oldify checks for common scam signs. It can’t be sure, so when in doubt, don’t act.</p>`;
+  }
+
+  function helpView() {
+    if (st.guide !== null) {
+      const g = GUIDES[st.guide];
+      const last = st.step === g.steps.length - 1;
+      return `
+        <div class="step">${esc(g.title)} · Step ${st.step + 1} of ${g.steps.length}</div>
+        <div class="progress"><div style="width:${Math.round(((st.step + 1) / g.steps.length) * 100)}%"></div></div>
+        <p class="bigstep">${esc(g.steps[st.step])}</p>
+        <button class="secondary" id="speak">Read it out loud</button>
+        <div class="row"><button class="secondary" id="prev">Back</button><button class="primary" id="next">${last ? 'I did it!' : 'Next step'}</button></div>
+        ${st.family.length ? `<a class="button link-btn" href="${smsLink(st.family[0].phone, 'Hi ' + st.family[0].name + ', can you help me? I’m stuck on: ' + g.title)}">Still stuck? Text ${esc(st.family[0].name)}</a>` : ''}`;
+    }
+    const norm = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
+    const q = norm(st.query).trim();
+    const list = GUIDES.map((g, i) => ({ ...g, i })).filter((g) => (st.topic === 'all' || g.topic === st.topic) && (!q || norm(g.title + ' ' + g.steps.join(' ')).includes(q)));
+    return `
+      <h1>What do you need help with?</h1>
+      <label for="hq">Type what you want to do, or pick a topic.</label>
+      <input id="hq" type="search" value="${esc(st.query)}" placeholder="For example: photo, Wi-Fi, pills">
+      <div class="chips">${Object.entries(TOPICS).map(([k, l]) => `<button data-topic="${k}" aria-pressed="${st.topic === k}" class="${st.topic === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+      ${list.length ? list.map((g) => `<button class="guide" data-guide="${g.i}"><strong>${esc(g.title)}</strong><small>${TOPICS[g.topic]} · ${g.steps.length} steps</small></button>`).join('') : '<p>No guide for that yet. Try another word, or text a family helper.</p>'}`;
+  }
+
+  function calView() {
+    const evs = upcoming();
+    const notifOk = 'Notification' in window && Notification.permission === 'granted';
+    return `
+      <h1>My calendar</h1>
+      <p>${notifOk ? 'Oldify reminds you 1 hour before each appointment while Oldify is open.' : 'Turn on notifications to get reminders.'}</p>
+      ${evs.length ? evs.map((e) => { const f = fmt(e.when); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div><strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div></div></div>`; }).join('') : '<p>No appointments yet.</p>'}
+      ${st.addingEv ? `
+        <section class="form">
+          <h2>Add an appointment</h2>
+          <label>What is it?<input id="evTitle" placeholder="For example: Dr. Patel, eye checkup"></label>
+          <label>Day<input id="evDate" type="date"></label>
+          <label>Time<input id="evTime" type="time" value="09:00"></label>
+          <label>Where? (optional)<input id="evPlace" placeholder="Clinic name or address, or Video visit"></label>
+          <div class="row"><button class="secondary" id="evCancel">Cancel</button><button class="primary" id="evSave">Save it</button></div>
+        </section>` : `<button class="primary" id="evAdd">+ Add an appointment</button>`}`;
+  }
+
+  function familyView() {
+    return `
+      <h1>My family helpers</h1>
+      <p>Add the people you trust. Oldify lets you text them for help with one tap.</p>
+      ${st.family.map((f) => `<div class="person"><span class="avatar">${esc(f.name.charAt(0).toUpperCase())}</span><div><strong>${esc(f.name)}</strong><br><small>${esc(f.rel)} · ${esc(f.phone)}</small></div></div>
+        <div class="row"><a class="button secondary" href="tel:${esc(f.phone.replace(/[^\d+]/g, ''))}">Call</a><a class="button secondary" href="${smsLink(f.phone, 'Hi ' + f.name + ', can you help me with something?')}">Text for help</a></div>`).join('')}
+      ${st.addingFam ? `
+        <section class="form">
+          <h2>Add a family helper</h2>
+          <label>Their name<input id="fName"></label>
+          <label>Their phone number<input id="fPhone" type="tel" placeholder="(555) 123-4567"></label>
+          <label>How are they related?<input id="fRel" placeholder="Daughter, son, neighbor"></label>
+          <div class="row"><button class="secondary" id="fCancel">Cancel</button><button class="primary" id="fSave">Save</button></div>
+        </section>` : `<button class="primary" id="fAdd">+ Add a family helper</button>`}
+      ${st.family.length ? `<section class="form"><h2>My location</h2><p>Send your family a map link showing where you are right now.</p><button class="primary" id="sendLoc">Send where I am</button></section>` : ''}`;
+  }
+
+  function draw() {
+    document.body.classList.toggle('big', st.big);
+    const views = { home: homeView, check: checkView, help: helpView, cal: calView, family: familyView };
+    root.innerHTML = header() + `<div class="content">${views[st.tab]()}</div>` + (st.msg ? `<div class="toast" role="status">${esc(st.msg)}</div>` : '') + nav();
+    bind();
+  }
+
+  function bind() {
+    const $ = (id) => document.getElementById(id);
+    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false, addingFam: false })));
+    on('toggleBig', () => { st.big = !st.big; store('oldify-big', st.big); draw(); });
+    on('signout', onSignOut);
+    on('runCheck', () => { st.text = $('msg').value; st.verdict = checkText(st.text); draw(); });
+    const hq = $('hq');
+    if (hq) hq.addEventListener('input', () => { st.query = hq.value; const pos = hq.selectionStart; draw(); const n = $('hq'); n.focus(); n.setSelectionRange(pos, pos); });
+    root.querySelectorAll('[data-topic]').forEach((b) => b.addEventListener('click', () => { st.topic = b.dataset.topic; draw(); }));
+    root.querySelectorAll('[data-guide]').forEach((b) => b.addEventListener('click', () => go({ guide: +b.dataset.guide, step: 0 })));
+    on('speak', () => say(GUIDES[st.guide].steps[st.step]));
+    on('prev', () => go(st.step === 0 ? { guide: null } : { step: st.step - 1 }));
+    on('next', () => { const g = GUIDES[st.guide]; if (st.step < g.steps.length - 1) go({ step: st.step + 1 }); else { go({ guide: null, step: 0 }); flash('Well done! You can come back any time.'); } });
+    on('evAdd', () => go({ addingEv: true }));
+    on('evCancel', () => go({ addingEv: false }));
+    on('evSave', () => {
+      const title = $('evTitle').value.trim(), date = $('evDate').value, time = $('evTime').value;
+      if (!title || !date || !time) return flash('Please type what it is, the day and the time.');
+      st.events.push({ id: String(Date.now()), title, when: date + 'T' + time, place: $('evPlace').value.trim() });
+      store('oldify-events', st.events); scheduleReminders(); go({ addingEv: false }); flash('Saved to your calendar.');
+    });
+    root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { st.events = st.events.filter((e) => e.id !== b.dataset.del); store('oldify-events', st.events); scheduleReminders(); draw(); }));
+    on('fAdd', () => go({ addingFam: true }));
+    on('fCancel', () => go({ addingFam: false }));
+    on('fSave', () => {
+      const name = $('fName').value.trim(), phone = $('fPhone').value.trim(), rel = $('fRel').value.trim() || 'Family';
+      if (!name || phone.replace(/\D/g, '').length < 10) return flash('Please type their name and a 10-number phone number.');
+      st.family.push({ name, phone, rel }); store('oldify-family', st.family); go({ addingFam: false }); flash(name + ' was added.');
+    });
+    on('sendLoc', () => {
+      if (!navigator.geolocation) return flash('This device can’t share location.');
+      flash('Finding where you are…');
+      navigator.geolocation.getCurrentPosition((p) => {
+        const url = `https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
+        location.href = smsLink(st.family.map((f) => f.phone).join(','), 'This is where I am right now: ' + url);
+      }, () => flash('Location is blocked. Allow it in your browser settings, then try again.'), { timeout: 15000 });
+    });
+  }
+
+  scheduleReminders();
+  draw();
+}
