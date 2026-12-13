@@ -8,9 +8,9 @@ const DAYS = 180;
 export const gcalReady = () => !!GOOGLE_CLIENT_ID && !GOOGLE_CLIENT_ID.includes('PASTE');
 
 let token = null, expires = 0;
-try { const t = JSON.parse(sessionStorage.getItem('oldify-gtoken')); if (t && t.expires > Date.now()) ({ token, expires } = t); } catch {}
+try { const t = JSON.parse(localStorage.getItem('oldify-gtoken')); if (t && t.expires > Date.now()) ({ token, expires } = t); } catch {}
 export const hasToken = () => !!token && Date.now() < expires;
-export function forget() { token = null; expires = 0; sessionStorage.removeItem('oldify-gtoken'); }
+export function forget() { token = null; expires = 0; localStorage.removeItem('oldify-gtoken'); }
 
 let gis;
 export function loadGoogle() {
@@ -30,7 +30,7 @@ export function signIn(firstTime) {
         if (r.error || !r.access_token) return fail(new Error('Google sign-in was cancelled.'));
         if (window.google.accounts.oauth2.hasGrantedAllScopes && !window.google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return fail(new Error('Please check the box to let Oldify see and edit your calendar events.'));
         token = r.access_token; expires = Date.now() + (Number(r.expires_in || 3600) - 60) * 1000;
-        sessionStorage.setItem('oldify-gtoken', JSON.stringify({ token, expires })); ok();
+        localStorage.setItem('oldify-gtoken', JSON.stringify({ token, expires })); ok();
       },
       error_callback: () => fail(new Error('Google sign-in was closed before it finished.'))
     });

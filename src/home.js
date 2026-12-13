@@ -280,7 +280,7 @@ export function mountHome(root, { name, onSignOut }) {
     if (!st.gOn) return `<section class="form"><h2>Google Calendar</h2><p>See your Google Calendar here, and send Oldify appointments there automatically.</p><p class="small">Your calendar stays between your device and Google. <a href="./privacy/" target="_blank">Privacy policy</a></p><button class="primary" id="gConnect" ${st.gBusy ? 'disabled' : ''}>${st.gBusy ? 'Connecting…' : 'Connect Google Calendar'}</button></section>`;
     const when = st.gSync ? new Date(st.gSync).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
     const waiting = st.gDeletes.length + st.events.filter((e) => !e.gid && new Date(e.when).getTime() >= Date.now()).length;
-    return `<section class="gbox"><div><strong>Google Calendar connected</strong><br><small>${st.gBusy ? 'Syncing…' : when ? 'Last synced at ' + when : 'Not synced yet'}${waiting && !st.gBusy ? ` · ${waiting} change${waiting > 1 ? 's' : ''} waiting` : ''}</small></div>
+    return `<section class="gbox"><div><strong>Google Calendar connected</strong><br><small>Syncs on its own. ${st.gBusy ? 'Syncing…' : when ? 'Last synced at ' + when : 'Not synced yet'}${waiting && !st.gBusy ? ` · ${waiting} change${waiting > 1 ? 's' : ''} waiting` : ''}</small></div>
       <div class="row small-row"><button class="secondary" id="gSync" ${st.gBusy ? 'disabled' : ''}>Sync now</button><button class="link" id="gOff">Disconnect</button></div></section>`;
   }
   function saveCal() {
@@ -288,7 +288,7 @@ export function mountHome(root, { name, onSignOut }) {
   }
   // fromTap: a button was pressed, so Google may show its sign-in window.
   const softDraw = () => { if (!st.addingEv && !st.famForm) draw(); };
-  async function runSync(fromTap, firstTime) {
+  async function runSync(fromTap, firstTime, quietTap) {
     if (st.gBusy) return;
     st.gBusy = true; if (st.tab === 'cal') softDraw();
     try {
@@ -299,10 +299,11 @@ export function mountHome(root, { name, onSignOut }) {
       if (firstTime) { st.gOn = true; store('oldify-gcal-on', true); }
       st.gEvents = await gcal.sync(st.events, st.gDeletes);
       st.gSync = Date.now(); saveCal(); scheduleReminders();
-      st.gBusy = false; if (fromTap) flash(firstTime ? 'Google Calendar is connected.' : 'Your calendar is up to date.'); else if (st.tab === 'cal' || st.tab === 'home') softDraw();
+      st.gBusy = false; if (fromTap && !quietTap) flash(firstTime ? 'Google Calendar is connected.' : 'Your calendar is up to date.'); else if (st.tab === 'cal' || st.tab === 'home') softDraw();
     } catch (err) {
       st.gBusy = false; saveCal();
       if (err.quiet) { if (st.tab === 'cal') softDraw(); return; }
+      if (quietTap && st.tab === 'cal') { draw(); return; }
       flash(err.message || 'Couldn’t sync with Google Calendar.');
     }
   }
@@ -395,7 +396,7 @@ export function mountHome(root, { name, onSignOut }) {
   function bind() {
     const $ = (id) => document.getElementById(id);
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
-    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false }); if (b.dataset.tab === 'cal' && st.gOn && Date.now() - st.gSync > 60000) runSync(false); }));
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false }); if (b.dataset.tab === 'cal' && st.gOn && (!gcal.hasToken() || Date.now() - st.gSync > 60000)) runSync(true, false, true); }));
     root.querySelectorAll('[data-browser]').forEach((x) => x.addEventListener('click', () => { st.browser = x.dataset.browser; draw(); }));
     on('installLater', () => { store('oldify-install-later', Date.now() + 3 * 24 * 60 * 60 * 1000); st.showInstall = false; draw(); });
     on('installNow', async () => { if (!installPrompt) return; installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === 'accepted') { st.showInstall = false; flash('Oldify was added to your Home Screen.'); } else draw(); });
@@ -427,14 +428,14 @@ export function mountHome(root, { name, onSignOut }) {
       if (!title || !date || !time) return flash('Please type what it is, the day and the time.');
       st.events.push({ id: String(Date.now()), title, when: date + 'T' + time, place: $('evPlace').value.trim() });
       store('oldify-events', st.events); scheduleReminders(); go({ addingEv: false }); flash('Saved to your calendar.');
-      if (st.gOn) runSync(false);
+      if (st.gOn) runSync(true, false, true);
     });
     root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.del, ev = st.events.concat(st.gEvents).find((e) => e.id === id);
       if (ev && ev.gid && st.gOn) st.gDeletes.push(ev.gid);
       st.events = st.events.filter((e) => e.id !== id); st.gEvents = st.gEvents.filter((e) => e.id !== id);
       saveCal(); scheduleReminders(); draw();
-      if (st.gOn) runSync(false);
+      if (st.gOn) runSync(true, false, true);
     }));
     const readForm = () => {
       const f = st.famForm; if (!f || !$('fName')) return;
@@ -491,4 +492,7 @@ export function mountHome(root, { name, onSignOut }) {
   scheduleReminders();
   draw();
   if (st.gOn) { gcal.loadGoogle().catch(() => {}); runSync(false); }
+  // Keep syncing on its own: every 5 minutes, and whenever Oldify is opened again.
+  setInterval(() => { if (st.gOn && gcal.hasToken()) runSync(false); }, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && st.gOn && Date.now() - st.gSync > 60000) runSync(false); });
 }
