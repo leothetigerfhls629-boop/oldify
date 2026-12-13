@@ -68,7 +68,7 @@ export function mountHome(root, { name, onSignOut }) {
     text: '', verdict: null,
     topic: 'all', query: '', guide: null, step: 0,
     events: load('oldify-events', []), addingEv: false,
-    family: load('oldify-family', []), addingFam: false,
+    family: load('oldify-family', []), famForm: null, editFam: null,
     msg: '',
     browser: null,
     showInstall: !isStandalone() && Date.now() > (load('oldify-install-later', 0) || 0)
@@ -170,13 +170,14 @@ export function mountHome(root, { name, onSignOut }) {
 
   function checkView() {
     const v = st.verdict;
+    const helper = st.family.find((f) => gets(f, 'scam')) || st.family[0];
     return `
       <h1>Is this real?</h1>
       <label for="msg">Paste or type the message, email or website you’re not sure about.</label>
       <textarea id="msg" rows="6">${esc(st.text)}</textarea>
       <button class="primary" id="runCheck">Check it for me</button>
       ${v ? `<section class="verdict ${v.kind}" role="status"><h2>${v.title}</h2><p>${v.sub}</p>${v.reasons.map((r) => `<div class="reason">${esc(r)}</div>`).join('')}</section>` : ''}
-      ${v && v.kind !== 'ok' && st.family.length ? `<a class="button secondary" href="${smsLink(st.family[0].phone, 'Hi ' + st.family[0].name + ', I got this message. Is it a scam?\n\n' + st.text.slice(0, 300))}">Ask ${esc(st.family[0].name)} about it</a>` : ''}
+      ${v && v.kind !== 'ok' && helper ? `<a class="button secondary" href="${smsLink(helper.phone, 'Hi ' + helper.name + ', I got this message. Is it a scam?\n\n' + st.text.slice(0, 300))}">Ask ${esc(helper.name)} about it</a>` : ''}
       <p class="small">Oldify checks for common scam signs. It can’t be sure, so when in doubt, don’t act.</p>`;
   }
 
@@ -184,13 +185,14 @@ export function mountHome(root, { name, onSignOut }) {
     if (st.guide !== null) {
       const g = GUIDES[st.guide];
       const last = st.step === g.steps.length - 1;
+      const helpP = st.family.find((f) => gets(f, 'help'));
       return `
         <div class="step">${esc(g.title)} · Step ${st.step + 1} of ${g.steps.length}</div>
         <div class="progress"><div style="width:${Math.round(((st.step + 1) / g.steps.length) * 100)}%"></div></div>
         <p class="bigstep">${esc(g.steps[st.step])}</p>
         <button class="secondary" id="speak">Read it out loud</button>
         <div class="row"><button class="secondary" id="prev">Back</button><button class="primary" id="next">${last ? 'I did it!' : 'Next step'}</button></div>
-        ${st.family.length ? `<a class="button link-btn" href="${smsLink(st.family[0].phone, 'Hi ' + st.family[0].name + ', can you help me? I’m stuck on: ' + g.title)}">Still stuck? Text ${esc(st.family[0].name)}</a>` : ''}`;
+        ${helpP ? `<a class="button link-btn" href="${smsLink(helpP.phone, 'Hi ' + helpP.name + ', can you help me? I’m stuck on: ' + g.title)}">Still stuck? Text ${esc(helpP.name)}</a>` : ''}`;
     }
     const norm = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
     const q = norm(st.query).trim();
@@ -221,21 +223,45 @@ export function mountHome(root, { name, onSignOut }) {
         </section>` : `<button class="primary" id="evAdd">+ Add an appointment</button>`}`;
   }
 
+  const ALERTS = [['scam', 'Scam warnings'], ['money', 'Big payments'], ['appt', 'Appointment reminders'], ['help', 'When I ask for help']];
+  const blankForm = () => ({ name: '', phone: '', rel: '', mode: 'all', alerts: { scam: true, money: true, appt: false, help: true }, screen: false, loc: false });
+  const permsOf = (f) => f.perms || { mode: 'all', alerts: {}, screen: true, loc: true };
+  const gets = (f, k) => { const p = permsOf(f); return p.mode === 'all' || !!p.alerts[k]; };
+  function summary(f) {
+    const p = permsOf(f);
+    const a = p.mode === 'all' ? 'All alerts' : (ALERTS.filter(([k]) => p.alerts[k]).map(([, l]) => l).join(', ') || 'No alerts');
+    const see = [p.screen && 'your screen', p.loc && 'your location'].filter(Boolean);
+    return `Gets: ${a}<br>Can see: ${see.length ? see.join(' and ') : 'nothing'}`;
+  }
+  function famForm() {
+    const f = st.famForm;
+    const chk = (id, on, label) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span>${label}</span></label>`;
+    return `<section class="form">
+      <h2>${st.editFam === null ? 'Add a family helper' : 'Change what ' + esc(f.name) + ' gets'}</h2>
+      <label>Their name<input id="fName" value="${esc(f.name)}"></label>
+      <label>Their phone number<input id="fPhone" type="tel" placeholder="(555) 123-4567" value="${esc(f.phone)}"></label>
+      <label>How are they related?<input id="fRel" placeholder="Daughter, son, neighbor" value="${esc(f.rel)}"></label>
+      <fieldset class="choice"><legend>Which alerts should they get?</legend>
+        <label class="check"><input type="radio" name="fMode" value="all" ${f.mode === 'all' ? 'checked' : ''}><span><strong>All alerts</strong></span></label>
+        <label class="check"><input type="radio" name="fMode" value="some" ${f.mode === 'some' ? 'checked' : ''}><span><strong>Only some</strong></span></label>
+        ${f.mode === 'some' ? `<div class="sub">${ALERTS.map(([k, l]) => chk('fa-' + k, f.alerts[k], l)).join('')}</div>` : ''}
+      </fieldset>
+      <fieldset class="choice"><legend>What can they see?</legend>
+        ${chk('fScreen', f.screen, 'My screen, so they can help me <small>(starts working when Oldify becomes a full app)</small>')}
+        ${chk('fLoc', f.loc, 'My location')}
+      </fieldset>
+      <div class="row"><button class="secondary" id="fCancel">Cancel</button><button class="primary" id="fSave">Save</button></div>
+    </section>`;
+  }
   function familyView() {
     return `
       <h1>My family helpers</h1>
-      <p>Add the people you trust. Oldify lets you text them for help with one tap.</p>
-      ${st.family.map((f) => `<div class="person"><span class="avatar">${esc(f.name.charAt(0).toUpperCase())}</span><div><strong>${esc(f.name)}</strong><br><small>${esc(f.rel)} · ${esc(f.phone)}</small></div></div>
-        <div class="row"><a class="button secondary" href="tel:${esc(f.phone.replace(/[^\d+]/g, ''))}">Call</a><a class="button secondary" href="${smsLink(f.phone, 'Hi ' + f.name + ', can you help me with something?')}">Text for help</a></div>`).join('')}
-      ${st.addingFam ? `
-        <section class="form">
-          <h2>Add a family helper</h2>
-          <label>Their name<input id="fName"></label>
-          <label>Their phone number<input id="fPhone" type="tel" placeholder="(555) 123-4567"></label>
-          <label>How are they related?<input id="fRel" placeholder="Daughter, son, neighbor"></label>
-          <div class="row"><button class="secondary" id="fCancel">Cancel</button><button class="primary" id="fSave">Save</button></div>
-        </section>` : `<button class="primary" id="fAdd">+ Add a family helper</button>`}
-      ${st.family.length ? `<section class="form"><h2>My location</h2><p>Send your family a map link showing where you are right now.</p><button class="primary" id="sendLoc">Send where I am</button></section>` : ''}`;
+      <p>Add the people you trust and choose what each one gets.</p>
+      ${st.family.map((f, i) => `<div class="person"><span class="avatar">${esc(f.name.charAt(0).toUpperCase())}</span><div><strong>${esc(f.name)}</strong><br><small>${esc(f.rel)} · ${esc(f.phone)}</small><br><small>${summary(f)}</small></div></div>
+        <div class="row"><a class="button secondary" href="tel:${esc(f.phone.replace(/[^\d+]/g, ''))}">Call</a><a class="button secondary" href="${smsLink(f.phone, 'Hi ' + f.name + ', can you help me with something?')}">Text for help</a></div>
+        ${st.editFam === i ? '' : `<button class="link" data-editfam="${i}">Change what ${esc(f.name)} gets</button>`}`).join('')}
+      ${st.famForm ? famForm() : `<button class="primary" id="fAdd">+ Add a family helper</button>`}
+      ${st.family.length ? `<section class="form"><h2>My location</h2><p>Send a map link showing where you are right now to everyone who can see your location.</p><button class="primary" id="sendLoc">Send where I am</button></section>` : ''}`;
   }
 
   function draw() {
@@ -248,7 +274,7 @@ export function mountHome(root, { name, onSignOut }) {
   function bind() {
     const $ = (id) => document.getElementById(id);
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
-    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false, addingFam: false })));
+    root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false })));
     root.querySelectorAll('[data-browser]').forEach((x) => x.addEventListener('click', () => { st.browser = x.dataset.browser; draw(); }));
     on('installLater', () => { store('oldify-install-later', Date.now() + 3 * 24 * 60 * 60 * 1000); st.showInstall = false; draw(); });
     on('installNow', async () => { if (!installPrompt) return; installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === 'accepted') { st.showInstall = false; flash('Oldify was added to your Home Screen.'); } else draw(); });
@@ -271,19 +297,37 @@ export function mountHome(root, { name, onSignOut }) {
       store('oldify-events', st.events); scheduleReminders(); go({ addingEv: false }); flash('Saved to your calendar.');
     });
     root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => { st.events = st.events.filter((e) => e.id !== b.dataset.del); store('oldify-events', st.events); scheduleReminders(); draw(); }));
-    on('fAdd', () => go({ addingFam: true }));
-    on('fCancel', () => go({ addingFam: false }));
+    const readForm = () => {
+      const f = st.famForm; if (!f || !$('fName')) return;
+      f.name = $('fName').value; f.phone = $('fPhone').value; f.rel = $('fRel').value;
+      const m = root.querySelector('input[name=fMode]:checked'); if (m) f.mode = m.value;
+      ALERTS.forEach(([k]) => { const c = $('fa-' + k); if (c) f.alerts[k] = c.checked; });
+      f.screen = $('fScreen').checked; f.loc = $('fLoc').checked;
+    };
+    on('fAdd', () => { st.famForm = blankForm(); st.editFam = null; draw(); });
+    root.querySelectorAll('[data-editfam]').forEach((b) => b.addEventListener('click', () => {
+      const i = +b.dataset.editfam, f = st.family[i], p = permsOf(f);
+      st.editFam = i; st.famForm = { name: f.name, phone: f.phone, rel: f.rel, mode: p.mode, alerts: { ...blankForm().alerts, ...p.alerts }, screen: !!p.screen, loc: !!p.loc }; draw();
+    }));
+    root.querySelectorAll('input[name=fMode]').forEach((r) => r.addEventListener('change', () => { readForm(); draw(); }));
+    on('fCancel', () => { st.famForm = null; st.editFam = null; draw(); });
     on('fSave', () => {
-      const name = $('fName').value.trim(), phone = $('fPhone').value.trim(), rel = $('fRel').value.trim() || 'Family';
+      readForm(); const f = st.famForm;
+      const name = f.name.trim(), phone = f.phone.trim(), rel = f.rel.trim() || 'Family';
       if (!name || phone.replace(/\D/g, '').length < 10) return flash('Please type their name and a 10-number phone number.');
-      st.family.push({ name, phone, rel }); store('oldify-family', st.family); go({ addingFam: false }); flash(name + ' was added.');
+      if (f.mode === 'some' && !ALERTS.some(([k]) => f.alerts[k])) return flash('Pick at least one alert, or choose All alerts.');
+      const person = { name, phone, rel, perms: { mode: f.mode, alerts: { ...f.alerts }, screen: f.screen, loc: f.loc } };
+      if (st.editFam === null) st.family.push(person); else st.family[st.editFam] = person;
+      store('oldify-family', st.family); const was = st.editFam; st.famForm = null; st.editFam = null; draw();
+      flash(was === null ? name + ' was added.' : 'Saved what ' + name + ' gets.');
     });
     on('sendLoc', () => {
+      if (!st.family.some((f) => permsOf(f).loc)) return flash('Nobody can see your location yet. Tap “Change what they get” to allow it.');
       if (!navigator.geolocation) return flash('This device can’t share location.');
       flash('Finding where you are…');
       navigator.geolocation.getCurrentPosition((p) => {
         const url = `https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}`;
-        location.href = smsLink(st.family.map((f) => f.phone).join(','), 'This is where I am right now: ' + url);
+        location.href = smsLink(st.family.filter((f) => permsOf(f).loc).map((f) => f.phone).join(','), 'This is where I am right now: ' + url);
       }, () => flash('Location is blocked. Allow it in your browser settings, then try again.'), { timeout: 15000 });
     });
   }
