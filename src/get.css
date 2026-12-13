@@ -1,0 +1,13 @@
+body.get{background:var(--bg)}
+.gbar{display:flex;align-items:center;gap:10px;padding:16px 20px;max-width:960px;margin:0 auto;font-weight:700;font-size:1.3em}
+.gbar img{border-radius:10px}
+.gsignin{margin-left:auto;font-size:.75em;color:var(--blue);text-decoration:none;border:2px solid var(--blue);border-radius:999px;padding:8px 16px}
+.gmain{max-width:960px;margin:0 auto;padding:8px 20px 48px;display:flex;flex-direction:column;gap:28px}
+.ghero{background:#fff;border:2px solid var(--line);border-radius:24px;padding:28px 22px;display:flex;flex-direction:column;gap:14px}
+.ghero h1{font-size:2.1em;line-height:1.15}
+.gdl{font-size:1.35em;min-height:72px;border-radius:18px}
+.gfeatures{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.gf{background:#fff;border:2px solid var(--line);border-radius:18px;padding:18px}
+.gf h2{margin:0 0 6px;font-size:1.2em}
+.gfoot{text-align:center}
+.gfoot a{color:var(--blue)}
