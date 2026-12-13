@@ -47,6 +47,7 @@ body.big{font-size:23px}
 .nextup small{font-weight:700;color:var(--sub)}
 .tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:#fff;border-top:2px solid var(--line);padding:6px 6px calc(10px + env(safe-area-inset-bottom))}
 .tabs button{min-height:56px;border:none;background:transparent;color:var(--ink);font-size:.8em;padding:0;border-radius:12px}
+.tabs button{white-space:nowrap;overflow-wrap:normal;font-size:min(.8em,3.7vw)}
 .tabs button.on{background:var(--blue);color:#fff}
 textarea{font:inherit;font-size:1.05em;padding:12px;border:2px solid var(--ink);border-radius:14px;resize:vertical;width:100%}
 select{font:inherit;font-size:1.1em;min-height:58px;padding:0 12px;border:2px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);width:100%}

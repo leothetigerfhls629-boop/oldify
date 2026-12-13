@@ -489,6 +489,21 @@ export function mountHome(root, { name, onSignOut }) {
     });
   }
 
+  // Windows and Linux computers can't send texts or make calls. Help instead of doing nothing.
+  const canPhone = /Android|iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
+  root.addEventListener('click', async (e) => {
+    const a = e.target.closest && e.target.closest('a[href^="sms:"],a[href^="tel:"]');
+    if (!a || canPhone) return;
+    e.preventDefault();
+    const href = decodeURIComponent(a.getAttribute('href'));
+    const nums = href.replace(/^(sms|tel):/, '').split(/[?&]/)[0];
+    const who = st.family.filter((f) => nums.includes(f.phone.replace(/[^\d+]/g, ''))).map((f) => f.name + ' (' + f.phone + ')').join(', ') || nums;
+    if (href.startsWith('tel:')) return flash('Calls need a phone. Call ' + who + ' from your phone.');
+    const body = (href.split(/[?&]body=/)[1] || '');
+    try { await navigator.clipboard.writeText(body); flash('Texting needs a phone. The message is copied, so you can paste it in a text or email to ' + who + '.'); }
+    catch { flash('Texting needs a phone. Send this to ' + who + ' from your phone.'); }
+  });
+
   scheduleReminders();
   draw();
   if (st.gOn) { gcal.loadGoogle().catch(() => {}); runSync(false); }
