@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Oldify on a computer</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0A6CDB}a:hover{color:#0855AD}
+button{font-family:inherit;cursor:pointer}
+textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 860px; position: relative; box-sizing: border-box; background: #EEF4FC; color: #10213A; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-size: 18px; padding: 24px; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; align-items: center; gap: 14px">
+<div style="font-size: 1.7em; font-weight: 700; color: #0A6CDB">Oldify</div>
+<div style="display: flex; align-items: center; gap: 6px; background: #E3F2E8; color: #1E6B3A; padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 0.85em">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>
+Watching this computer
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-weight: 700; color: #4A5768">Try it:</span>
+<button onClick="{{showVirus}}" style="min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 999px; padding: 0 16px; font-size: 0.95em; font-weight: 700; color: #10213A">Fake virus pop-up</button>
+<button onClick="{{showBank}}" style="min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 999px; padding: 0 16px; font-size: 0.95em; font-weight: 700; color: #10213A">Fake bank website</button>
+<button onClick="{{showGift}}" style="min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 999px; padding: 0 16px; font-size: 0.95em; font-weight: 700; color: #10213A">Gift card checkout</button>
+<button onClick="{{showEmail}}" style="min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 999px; padding: 0 16px; font-size: 0.95em; font-weight: 700; color: #10213A">Email from my doctor</button>
+</div>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch">
+
+<section aria-label="Web browser" style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; min-height: 720px; position: relative; box-shadow: 0 1px 0 rgba(0,0,0,0.08)">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: #F6F9FE; border-bottom: 1px solid #D6E2F2">
+<div style="display: flex; gap: 6px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 99px; background: #D9D2C4"></span><span style="width: 12px; height: 12px; border-radius: 99px; background: #D9D2C4"></span><span style="width: 12px; height: 12px; border-radius: 99px; background: #D9D2C4"></span></div>
+<div style="flex: 1; min-width: 0; background: #FFFFFF; border: 1px solid #D6E2F2; border-radius: 999px; padding: 8px 14px; font-size: 0.9em; color: #2F3B4C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{url}}</div>
+</div>
+
+<div style="flex: 1; position: relative; display: flex">
+<sc-if value="{{isBlank}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 40px; text-align: center; color: #4A5768">
+<h1 style="margin: 0; font-size: 1.6em; color: #10213A">Oldify runs quietly in the background</h1>
+<p style="margin: 0; max-width: 520px; line-height: 1.5">Pick a Try it button above to see how it steps in when something risky shows up while you browse.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{isVirus}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; background: #C8102E; color: #FFFFFF; padding: 48px; display: flex; flex-direction: column; gap: 14px; filter: blur(2px)" aria-hidden="true">
+<div style="font-size: 2.2em; font-weight: 700">WARNING! YOUR COMPUTER IS INFECTED</div>
+<div style="font-size: 1.2em">Do not turn off your computer. Call Windows Support now: 1-888-555-0199</div>
+<div style="font-size: 1em">Your files, photos and bank details are at risk.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isBank}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; padding: 48px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: #F5F7FA">
+<div style="font-size: 1.6em; font-weight: 700; color: #0B3D6B">Your Bank · Secure Sign In</div>
+<div style="font-size: 0.95em; color: #2F3B4C">Your account is suspended. Sign in within 24 hours to restore access.</div>
+<div style="width: 320px; max-width: 100%; display: flex; flex-direction: column; gap: 10px">
+<div style="height: 44px; border: 1px solid #B9C3CF; border-radius: 8px; background: #FFFFFF"></div>
+<div style="height: 44px; border: 1px solid #B9C3CF; border-radius: 8px; background: #FFFFFF"></div>
+<div style="height: 44px; border-radius: 8px; background: #0B3D6B"></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isRealBank}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; padding: 48px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: #F5F7FA">
+<div style="display: flex; align-items: center; gap: 8px; background: #E3F2E8; color: #1E5A33; padding: 8px 14px; border-radius: 999px; font-weight: 700">Oldify checked this: it's your real bank</div>
+<div style="font-size: 1.6em; font-weight: 700; color: #0B3D6B">Your Bank · Sign In</div>
+<button onClick="{{fillLogin}}" style="min-height: 56px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; padding: 0 24px; font-size: 1.1em; font-weight: 700">Sign me in with Oldify</button>
+<div style="color: #4A5768; font-size: 0.95em">Oldify fills in your saved password so you don't have to remember it.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isGift}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; padding: 48px; display: flex; flex-direction: column; gap: 12px; filter: blur(2px)" aria-hidden="true">
+<div style="font-size: 1.6em; font-weight: 700">Checkout</div>
+<div>5 × $100 store gift cards</div>
+<div style="font-size: 1.4em; font-weight: 700">Total: $500.00</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isEmail}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; padding: 36px 48px; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 0.9em; color: #4A5768">From: Riverside Clinic &lt;appointments@riversideclinic.example&gt;</div>
+<div style="font-size: 1.4em; font-weight: 700">Your appointment with Dr. Lee</div>
+<p style="margin: 0; line-height: 1.5; max-width: 620px">Hello Margaret, this is a reminder that you have a follow-up visit with Dr. Lee on Monday, December 21 at 11:00 AM at Riverside Clinic, 40 River Road. Please bring your medicine list.</p>
+</div>
+</sc-if>
+
+<sc-if value="{{hasFound}}" hint-placeholder-val="{{ false }}">
+<div role="alertdialog" aria-label="Oldify found an appointment" style="position: absolute; right: 24px; bottom: 24px; max-width: 400px; width: calc(100% - 48px); box-sizing: border-box; background: #FFFFFF; border: 2px solid #1E6B3A; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.15)">
+<div style="font-size: 1.2em; font-weight: 700; color: #1E6B3A">I found an appointment in this email</div>
+<div style="font-weight: 700; line-height: 1.35">Dr. Lee follow-up, Monday Dec 21 at 11:00 AM, Riverside Clinic.</div>
+<button onClick="{{foundAdd}}" style="min-height: 52px; border: none; background: #1E6B3A; color: #FFFFFF; border-radius: 12px; font-size: 1.05em; font-weight: 700">Add it to my calendar</button>
+<button onClick="{{foundSkip}}" style="min-height: 44px; border: none; background: transparent; color: #4A5768; text-decoration: underline; font-size: 0.95em">No thanks</button>
+</div>
+</sc-if>
+
+<sc-if value="{{hasBlock}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; background: rgba(27,27,27,0.45); display: flex; align-items: center; justify-content: center; padding: 24px">
+<div role="alertdialog" aria-label="Oldify warning" style="background: #FFFFFF; border-radius: 24px; padding: 28px; max-width: 520px; width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px; color: #A33A00">
+<svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l10 18H2z"></path><path d="M12 10v5"></path><path d="M12 18h.01"></path></svg>
+<div style="font-size: 1.5em; font-weight: 700; line-height: 1.2">{{block.title}}</div>
+</div>
+<sc-for list="{{block.reasons}}" as="r" hint-placeholder-count="2">
+<div style="line-height: 1.45; padding-left: 14px; border-left: 3px solid #A33A00">{{r}}</div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button onClick="{{blockSafe}}" style="flex: 2 1 200px; min-height: 56px; border: none; background: #1E6B3A; color: #FFFFFF; border-radius: 14px; font-size: 1.05em; font-weight: 700">{{block.safe}}</button>
+<button onClick="{{blockFamily}}" style="flex: 1 1 140px; min-height: 56px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 14px; font-size: 1.05em; font-weight: 700">Ask Sarah</button>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</section>
+
+<aside aria-label="Oldify helper" style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box">
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; background: #EAF2FD; padding: 4px; border-radius: 14px">
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button onClick="{{t.go}}" aria-current="{{t.current}}" style="min-height: 44px; border: none; background: {{t.bg}}; color: {{t.fg}}; border-radius: 10px; font-size: 0.8em; font-weight: 700; padding: 0 2px">{{t.label}}</button>
+</sc-for>
+</div>
+
+<sc-if value="{{tabCheck}}" hint-placeholder-val="{{ true }}">
+<h2 style="margin: 0; font-size: 1.3em">Is this real?</h2>
+<label for="cmsg" style="line-height: 1.4">Paste an email, message or web address you're unsure about.</label>
+<textarea id="cmsg" value="{{text}}" onChange="{{onText}}" rows="5" style="font-size: 1em; padding: 12px; border: 2px solid #0A6CDB; border-radius: 14px; resize: vertical; line-height: 1.4; background: #FFFFFF; color: #10213A"></textarea>
+<button onClick="{{runCheck}}" style="min-height: 52px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.1em; font-weight: 700">Check it for me</button>
+<sc-if value="{{hasVerdict}}" hint-placeholder-val="{{ false }}">
+<section style="background: {{verdictBg}}; color: {{verdictFg}}; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="font-size: 1.25em; font-weight: 700">{{verdictTitle}}</div>
+<sc-for list="{{reasons}}" as="r" hint-placeholder-count="2">
+<div style="line-height: 1.4; padding-left: 12px; border-left: 3px solid currentColor">{{r}}</div>
+</sc-for>
+</section>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{tabLogins}}" hint-placeholder-val="{{ false }}">
+<h2 style="margin: 0; font-size: 1.3em">My passwords</h2>
+<p style="margin: 0; line-height: 1.4; color: #2F3B4C">Oldify locks your passwords away and types them in for you, only on the real websites.</p>
+<sc-for list="{{logins}}" as="l" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 2px solid #DDE8F7; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap"><div style="font-weight: 700">{{l.name}}</div><div style="font-size: 0.85em; color: #4A5768">{{l.user}}</div></div>
+<div style="font-family: ui-monospace, monospace; background: #F1F6FD; border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere">{{l.shown}}</div>
+<div style="display: flex; gap: 8px"><button onClick="{{l.toggle}}" style="flex: 1; min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 10px; font-weight: 700; font-size: 0.9em; color: #10213A">{{l.toggleLabel}}</button><button onClick="{{l.go}}" style="flex: 1; min-height: 44px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 10px; font-weight: 700; font-size: 0.9em">Sign me in</button></div>
+</div>
+</sc-for>
+<sc-if value="{{notAddingLogin}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{startAddLogin}}" style="min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">+ Save a new password</button>
+</sc-if>
+<sc-if value="{{addingLogin}}" hint-placeholder-val="{{ false }}">
+<section style="background: #FFFFFF; border: 2px solid #0A6CDB; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 1.1em">Save a new password</h3>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">Website<input value="{{lName}}" onChange="{{onLName}}" placeholder="For example: mypharmacy.com" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">Username or email<input value="{{lUser}}" onChange="{{onLUser}}" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">Password<input value="{{lPass}}" onChange="{{onLPass}}" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<button onClick="{{genPass}}" style="min-height: 50px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #10213A; border-radius: 12px; font-size: 1em; font-weight: 700">Make a strong one for me</button>
+<div style="display: flex; gap: 8px"><button onClick="{{cancelLogin}}" style="flex: 1; min-height: 50px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #10213A; border-radius: 12px; font-size: 1em; font-weight: 700">Cancel</button><button onClick="{{saveLogin}}" style="flex: 2; min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">Save it</button></div>
+</section>
+</sc-if>
+<button onClick="{{lockedOut}}" style="min-height: 50px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #10213A; border-radius: 12px; font-size: 1em; font-weight: 700">I'm locked out of something</button>
+</sc-if>
+
+<sc-if value="{{tabHelp}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{noGuide}}" hint-placeholder-val="{{ true }}">
+<h2 style="margin: 0; font-size: 1.6em; line-height: 1.2">What do you need help with?</h2>
+<label for="chq" style="line-height: 1.4; font-size: 1.1em">Type what you want to do, or pick a topic.</label>
+<input id="chq" type="search" value="{{query}}" onChange="{{onQuery}}" placeholder="For example: print, email, Zoom" style="font-size: 1.1em; min-height: 54px; padding: 0 14px; border: 2px solid #0A6CDB; border-radius: 12px; background: #FFFFFF; color: #10213A; font-family: inherit">
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{topics}}" as="tp" hint-placeholder-count="6">
+<button onClick="{{tp.pick}}" aria-pressed="{{tp.on}}" style="min-height: 44px; border: 2px solid #0A6CDB; background: {{tp.bg}}; color: {{tp.fg}}; border-radius: 999px; padding: 0 14px; min-height: 48px; font-size: 1em; font-weight: 700">{{tp.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; line-height: 1.4; color: #4A5768">No guide for that yet. Ask Sarah below and she can help.</p>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px; max-height: 440px; overflow-y: auto; padding-right: 4px">
+<sc-for list="{{guides}}" as="g" hint-placeholder-count="5">
+<button onClick="{{g.pick}}" style="min-height: 70px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 14px; padding: 10px 14px; text-align: left; color: #10213A; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 1.3em; font-weight: 700; line-height: 1.25">{{g.title}}</span>
+<span style="font-size: 0.95em; color: #4A5768">{{g.meta}}</span>
+</button>
+</sc-for>
+</div>
+<section style="background: #DCEBFD; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 1.3em">Still stuck?</h3>
+<button onClick="{{askScreen}}" style="min-height: 48px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1.1em; font-weight: 700">Let Sarah see my screen and help</button>
+<button onClick="{{askCall}}" style="min-height: 48px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 12px; font-size: 1.1em; font-weight: 700">Ask Sarah to call me</button>
+</section>
+</sc-if>
+<sc-if value="{{hasGuide}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 1.1em; color: #4A5768; font-weight: 700; line-height: 1.3">{{guideTitle}} · Step {{stepNum}} of {{stepCount}}</div>
+<div style="height: 10px; background: #DDE8F7; border-radius: 999px; overflow: hidden"><div style="height: 100%; width: {{progress}}; background: #0A6CDB"></div></div>
+<p style="margin: 0; font-size: 1.85em; line-height: 1.3; font-weight: 700">{{stepText}}</p>
+<div style="display: flex; gap: 8px">
+<button onClick="{{speak}}" style="flex: 1; min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 12px; font-size: 1.05em; font-weight: 700">Read it out loud</button>
+<button onClick="{{askScreen}}" style="flex: 1; min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 12px; font-size: 1.05em; font-weight: 700">Ask Sarah</button>
+</div>
+<div style="display: flex; gap: 10px">
+<button onClick="{{prevStep}}" style="flex: 1; min-height: 60px; border: 2px solid #0A6CDB; background: #FFFFFF; border-radius: 14px; font-size: 1.2em; font-weight: 700; color: #10213A">Back</button>
+<button onClick="{{nextStep}}" style="flex: 2; min-height: 60px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.2em; font-weight: 700">{{nextLabel}}</button>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{tabCal}}" hint-placeholder-val="{{ false }}">
+<h2 style="margin: 0; font-size: 1.3em">My calendar</h2>
+<button role="switch" aria-checked="{{listenOn}}" onClick="{{togListen}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; border: none; background: transparent; padding: 0; text-align: left; color: #10213A; font-size: 1em; font-weight: 700">
+<span>Find appointments in my emails, calls and texts</span>
+<span style="width: 56px; height: 32px; border-radius: 999px; background: {{listenTrack}}; display: flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: {{listenJustify}}; flex-shrink: 0"><span style="width: 26px; height: 26px; border-radius: 999px; background: #FFFFFF"></span></span>
+</button>
+<p style="margin: 0; font-size: 0.9em; line-height: 1.4; color: #2F3B4C">{{listenText}}</p>
+<sc-for list="{{events}}" as="e" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 2px solid {{e.border}}; border-radius: 14px; padding: 10px 12px; display: flex; gap: 12px">
+<div style="width: 50px; flex-shrink: 0; border-radius: 10px; background: {{e.chipBg}}; color: {{e.chipFg}}; text-align: center; padding: 5px 0; align-self: flex-start"><div style="font-size: 0.7em; font-weight: 700">{{e.mon}}</div><div style="font-size: 1.35em; font-weight: 700; line-height: 1">{{e.day}}</div><div style="font-size: 0.65em; font-weight: 700">{{e.wd}}</div></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 0.75em; font-weight: 700; color: {{e.chipFg}}">{{e.kind}}</div>
+<div style="font-weight: 700; line-height: 1.25">{{e.title}}</div>
+<div style="font-size: 0.85em; color: #2F3B4C">{{e.time}} · {{e.place}}</div>
+<sc-if value="{{e.heard}}" hint-placeholder-val="{{ false }}"><div style="font-size: 0.75em; color: #1E6B3A; font-weight: 700">Added by Oldify from an email</div></sc-if>
+<sc-if value="{{e.hasAction}}" hint-placeholder-val="{{ false }}"><button onClick="{{e.act}}" style="margin-top: 4px; min-height: 44px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 10px; font-size: 0.85em; font-weight: 700">{{e.actLabel}}</button></sc-if>
+</div>
+</div>
+</sc-for>
+<sc-if value="{{notAddingEv}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{startAddEv}}" style="min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">+ Add an appointment</button>
+</sc-if>
+<sc-if value="{{addingEv}}" hint-placeholder-val="{{ false }}">
+<section style="background: #FFFFFF; border: 2px solid #0A6CDB; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 1.1em">Add an appointment</h3>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">What is it?<input value="{{eTitle}}" onChange="{{onETitle}}" placeholder="For example: Dr. Patel, eye checkup" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><label style="flex: 1 1 140px; font-weight: 700; display: flex; flex-direction: column; gap: 6px">Day<input type="date" value="{{eDate}}" onChange="{{onEDate}}" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label><label style="flex: 1 1 110px; font-weight: 700; display: flex; flex-direction: column; gap: 6px">Time<input type="time" value="{{eTime}}" onChange="{{onETime}}" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label></div>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">Where?<input value="{{ePlace}}" onChange="{{onEPlace}}" placeholder="Clinic name, or Video visit" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<div style="display: flex; gap: 8px"><button onClick="{{cancelEv}}" style="flex: 1; min-height: 50px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #10213A; border-radius: 12px; font-size: 1em; font-weight: 700">Cancel</button><button onClick="{{saveEv}}" style="flex: 2; min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">Save it</button></div>
+</section>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{tabFamily}}" hint-placeholder-val="{{ false }}">
+<h2 style="margin: 0; font-size: 1.3em">Family helpers</h2>
+<p style="margin: 0; line-height: 1.4; color: #2F3B4C">Linked family get a message when Oldify stops something. They never see your passwords.</p>
+<sc-for list="{{family}}" as="f" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 2px solid #DDE8F7; border-radius: 14px; padding: 10px 12px">
+<div style="width: 42px; height: 42px; border-radius: 999px; background: #DCEBFD; color: #0A6CDB; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0">{{f.initial}}</div>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 700">{{f.name}}</div><div style="color: #4A5768; font-size: 0.85em; line-height: 1.3">{{f.role}}</div><div style="color: {{f.statusColor}}; font-size: 0.8em; font-weight: 700">{{f.status}}</div></div>
+</div>
+</sc-for>
+<sc-if value="{{notAddingFam}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{startAddFam}}" style="min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">+ Link a family member</button>
+</sc-if>
+<sc-if value="{{addingFam}}" hint-placeholder-val="{{ false }}">
+<section style="background: #FFFFFF; border: 2px solid #0A6CDB; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 1.1em">Link a family member</h3>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">Their name<input value="{{fName}}" onChange="{{onFName}}" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">Their phone number or email<input value="{{fContact}}" onChange="{{onFContact}}" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="font-weight: 700; display: flex; flex-direction: column; gap: 6px">How are they related?<input value="{{fRel}}" onChange="{{onFRel}}" placeholder="Son, niece, neighbor" style="font-size: 1em; min-height: 46px; padding: 0 12px; border: 2px solid #0A6CDB; border-radius: 10px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.3"><input type="checkbox" checked="{{fScam}}" onChange="{{togFScam}}" style="width: 22px; height: 22px">Scam alerts</label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.3"><input type="checkbox" checked="{{fMoney}}" onChange="{{togFMoney}}" style="width: 22px; height: 22px">Big payment alerts</label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.3"><input type="checkbox" checked="{{fLoc}}" onChange="{{togFLoc}}" style="width: 22px; height: 22px">See my location</label>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.3"><input type="checkbox" checked="{{fLock}}" onChange="{{togFLock}}" style="width: 22px; height: 22px">Help me get back into accounts</label>
+<div style="display: flex; gap: 8px"><button onClick="{{cancelFam}}" style="flex: 1; min-height: 50px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #10213A; border-radius: 12px; font-size: 1em; font-weight: 700">Cancel</button><button onClick="{{saveFam}}" style="flex: 2; min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">Send invite</button></div>
+</section>
+</sc-if>
+<section style="background: #FFFFFF; border: 2px solid #DDE8F7; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<h3 style="margin: 0; font-size: 1.1em">My location</h3>
+<button role="switch" aria-checked="{{locOn}}" onClick="{{togLoc}}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; border: none; background: transparent; padding: 0; text-align: left; color: #10213A; font-size: 1em; font-weight: 700">
+<span>Share my location with family</span>
+<span style="width: 56px; height: 32px; border-radius: 999px; background: {{locTrack}}; display: flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: {{locJustify}}; flex-shrink: 0"><span style="width: 26px; height: 26px; border-radius: 999px; background: #FFFFFF"></span></span>
+</button>
+<p style="margin: 0; line-height: 1.4; color: #2F3B4C">{{locText}}</p>
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; line-height: 1.3"><input type="checkbox" checked="{{locSos}}" onChange="{{togSos}}" style="width: 22px; height: 22px">Send my location if something risky is blocked</label>
+<button onClick="{{sendLoc}}" style="min-height: 50px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 12px; font-size: 1em; font-weight: 700">Send where I am right now</button>
+</section>
+<h3 style="margin: 6px 0 0; font-size: 1.05em">What they've been told</h3>
+<sc-if value="{{noLog}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; color: #4A5768">Nothing yet. Try one of the buttons at the top.</p>
+</sc-if>
+<sc-for list="{{log}}" as="l" hint-placeholder-count="0">
+<div style="background: #EAF2FD; border-radius: 12px; padding: 12px; line-height: 1.4">{{l}}</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="background: #0A6CDB; color: #FFFFFF; border-radius: 14px; padding: 14px 16px; line-height: 1.4; font-weight: 700">{{toast}}</div>
+</sc-if>
+</aside>
+</div>
+<sc-if value="{{inOb}}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 5; background: #EEF4FC; overflow-y: auto; display: flex; justify-content: center">
+<div style="width: 100%; max-width: 560px; box-sizing: border-box; padding: 48px 24px; display: flex; flex-direction: column; gap: 18px">
+
+<sc-if value="{{obWelcome}}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; min-height: 600px">
+<svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#0A6CDB" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>
+<h1 style="margin: 0; font-size: 1.8em; line-height: 1.2; color: #10213A; font-size: 2.2em">Welcome to Oldify</h1>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">Oldify quietly watches for fake websites, scam emails and pop-ups, helps when you get stuck, and keeps your family in the loop.</p>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">Setting up takes about 2 minutes. You can ask family to help.</p>
+<button onClick="{{obStart}}" style="min-height: 60px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.15em; font-weight: 700">Let's get started</button>
+<button onClick="{{obSignIn}}" style="min-height: 52px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 14px; font-size: 1.05em; font-weight: 700">I already have an account</button>
+</div>
+</sc-if>
+
+<sc-if value="{{obDetails}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 0.95em; font-weight: 700; color: #0A6CDB">Step 1 of 3</div>
+<h1 style="margin: 0; font-size: 1.8em; line-height: 1.2; color: #10213A">Tell us about you</h1>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">We use these to keep your account safe and to reach you if something looks wrong.</p>
+<label style="font-weight: 700; font-size: 1.05em; display: flex; flex-direction: column; gap: 8px">Your first name<input value="{{obName}}" onChange="{{onObName}}" autocomplete="given-name" style="font-size: 1.15em; min-height: 58px; padding: 0 14px; border: 2px solid #10213A; border-radius: 14px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="font-weight: 700; font-size: 1.05em; display: flex; flex-direction: column; gap: 8px">Your phone number<input type="tel" value="{{obPhone}}" onChange="{{onObPhone}}" placeholder="(555) 123-4567" autocomplete="tel" style="font-size: 1.15em; min-height: 58px; padding: 0 14px; border: 2px solid #10213A; border-radius: 14px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<label style="font-weight: 700; font-size: 1.05em; display: flex; flex-direction: column; gap: 8px">Your email<input type="email" value="{{obEmail}}" onChange="{{onObEmail}}" placeholder="name@example.com" autocomplete="email" style="font-size: 1.15em; min-height: 58px; padding: 0 14px; border: 2px solid #10213A; border-radius: 14px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box"></label>
+<sc-if value="{{hasObErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FCE3D6; color: #7A2B00; border-radius: 12px; padding: 12px 14px; font-weight: 700; line-height: 1.4">{{obErr}}</div></sc-if>
+<button onClick="{{obToCode}}" style="min-height: 60px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.15em; font-weight: 700">Continue</button>
+<button onClick="{{obBack}}" style="min-height: 52px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 14px; font-size: 1.05em; font-weight: 700">Back</button>
+</sc-if>
+
+<sc-if value="{{obCode}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 0.95em; font-weight: 700; color: #0A6CDB">Step 2 of 3</div>
+<h1 style="margin: 0; font-size: 1.8em; line-height: 1.2; color: #10213A">Check your texts</h1>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">We just texted a 6-number code to <strong>{{obPhone}}</strong>. Type it below.</p>
+<label style="font-weight: 700; font-size: 1.05em; display: flex; flex-direction: column; gap: 8px">Your code<input inputmode="numeric" value="{{obCodeVal}}" onChange="{{onObCode}}" maxlength="6" autocomplete="one-time-code" style="font-size: 1.15em; min-height: 58px; padding: 0 14px; border: 2px solid #10213A; border-radius: 14px; background: #FFFFFF; color: #10213A; font-family: inherit; width: 100%; box-sizing: border-box; font-size: 1.8em; letter-spacing: 0.4em; text-align: center"></label>
+<p style="margin: 0; font-size: 0.95em; color: #2F3B4C">For this demo, type any 6 numbers.</p>
+<sc-if value="{{hasObErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FCE3D6; color: #7A2B00; border-radius: 12px; padding: 12px 14px; font-weight: 700; line-height: 1.4">{{obErr}}</div></sc-if>
+<button onClick="{{obToPerms}}" style="min-height: 60px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.15em; font-weight: 700">Continue</button>
+<button onClick="{{obResend}}" style="min-height: 52px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 14px; font-size: 1.05em; font-weight: 700">Send the code again</button>
+</sc-if>
+
+<sc-if value="{{obPerms}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 0.95em; font-weight: 700; color: #0A6CDB">Step 3 of 3</div>
+<h1 style="margin: 0; font-size: 1.8em; line-height: 1.2; color: #10213A">Let Oldify help you</h1>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">Oldify needs your OK for each of these. Your computer or browser will also ask you to confirm. You can change these any time.</p>
+<sc-for list="{{perms}}" as="pm" hint-placeholder-count="5">
+<div style="background: #FFFFFF; border: 2px solid {{pm.border}}; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap"><div style="font-weight: 700; font-size: 1.15em; color: #10213A">{{pm.title}}</div><div style="font-size: 0.85em; font-weight: 700; color: #2F3B4C">{{pm.need}}</div></div>
+<div style="line-height: 1.4; color: #2F3B4C">{{pm.why}}</div>
+<button onClick="{{pm.toggle}}" aria-pressed="{{pm.on}}" style="min-height: 50px; border: 2px solid {{pm.btnBorder}}; background: {{pm.btnBg}}; color: {{pm.btnFg}}; border-radius: 12px; font-size: 1.05em; font-weight: 700">{{pm.label}}</button>
+</div>
+</sc-for>
+<button onClick="{{obAllowAll}}" style="min-height: 52px; border: 2px solid #0A6CDB; background: #FFFFFF; color: #0A6CDB; border-radius: 14px; font-size: 1.05em; font-weight: 700">Allow all of them</button>
+<sc-if value="{{hasObErr}}" hint-placeholder-val="{{ false }}"><div role="alert" style="background: #FCE3D6; color: #7A2B00; border-radius: 12px; padding: 12px 14px; font-weight: 700; line-height: 1.4">{{obErr}}</div></sc-if>
+<button onClick="{{obFinish}}" style="min-height: 60px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.15em; font-weight: 700">Finish setting up</button>
+</sc-if>
+
+<sc-if value="{{obDone}}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; min-height: 600px">
+<svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="#1E6B3A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M8.5 12l2.5 2.5 4.5-5"></path></svg>
+<h1 style="margin: 0; font-size: 1.8em; line-height: 1.2; color: #10213A; font-size: 2.1em">You're all set, {{obNameShown}}!</h1>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">Oldify is now watching out for you. If anything looks risky, it will warn you in big, plain words.</p>
+<p style="margin: 0; font-size: 1.1em; line-height: 1.45; color: #2F3B4C">Next, you can link a family member so they can help too.</p>
+<button onClick="{{obClose}}" style="min-height: 60px; border: none; background: #0A6CDB; color: #FFFFFF; border-radius: 14px; font-size: 1.15em; font-weight: 700">Go to my home screen</button>
+</div>
+</sc-if>
+
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      ob: 'welcome', obName: '', obPhone: '', obEmail: '', obCodeVal: '', obErr: '', perm: {},
+      listen: false, found: false, addingEv: false, eTitle: '', eDate: '2026-12-22', eTime: '09:00', ePlace: '',
+      events: [
+        { key: '2026-12-15T10:30', kind: 'doctor', title: 'Dr. Patel, eye checkup', place: 'Main Street Clinic' },
+        { key: '2026-12-17T14:00', kind: 'video', title: 'Video visit with Dr. Lee', place: 'Video visit' },
+        { key: '2026-12-19T12:00', kind: 'family', title: 'Lunch with Sarah', place: 'Home' },
+        { key: '2026-12-20T09:00', kind: 'pills', title: 'Pick up blood pressure pills', place: 'Corner Pharmacy' }
+      ],
+      fam: [{ name: 'Sarah', rel: 'Daughter', perms: ['scam', 'money', 'loc', 'lock'], linked: true }, { name: 'Mike', rel: 'Son', perms: ['money'], linked: true }],
+      addingFam: false, fName: '', fContact: '', fRel: '', fScam: true, fMoney: true, fLoc: false, fLock: false,
+      locOn: false, locSos: true,
+      logins: [{ name: 'yourbank.com', user: 'margaret.b@example.com', pass: 'TeapotRiverGarden7' }, { name: 'medicare.gov', user: 'margaretb', pass: 'MapleCloudLantern4' }, { name: 'mail.example.com', user: 'margaret.b@example.com', pass: 'PianoHarborTulip2' }],
+      showPass: -1, addingLogin: false, lName: '', lUser: '', lPass: '',
+      scene: 'blank', tab: 'check', topic: 'all', query: '', text: '', verdict: null, guide: null, step: 0, toast: '', log: [] };
+  }
+  check(t) {
+    const s = (t || '').toLowerCase();
+    const rules = [
+      [/gift ?card|itunes|google play card/, 'Asks for gift cards. Real companies never want payment in gift cards.'],
+      [/bitcoin|crypto|btc|wire transfer|zelle|western union/, 'Asks for crypto, wire or app payments, which are almost impossible to get back.'],
+      [/urgent|immediately|within 24|right away|final notice|act now|suspended|locked/, 'Tries to rush you. Scammers want you to act before you think.'],
+      [/click|tap here|http|www\.|\.co\b|\.xyz|bit\.ly/, 'Has a link. Go to the company yourself instead of clicking it.'],
+      [/virus|infected|microsoft|apple support|tech support|call this number/, 'Says your computer has a problem and gives a number to call. That is a classic trick.'],
+      [/social security|medicare|irs|warrant|police/, 'Pretends to be the government, which never threatens you by email or phone.'],
+      [/password|verify your account|confirm your identity|code we sent|pin/, 'Asks for a password or code. Never share these with anyone who contacts you.'],
+      [/won|winner|prize|lottery|congratulations/, 'Says you won something you never entered.']
+    ];
+    const reasons = rules.filter((r) => r[0].test(s)).map((r) => r[1]);
+    if (!s.trim()) return null;
+    if (reasons.length >= 2) return { kind: 'scam', reasons };
+    if (reasons.length === 1) return { kind: 'careful', reasons };
+    return { kind: 'ok', reasons: ['Nothing looks risky. If you still feel unsure, ask a family helper.'] };
+  }
+  blocks() {
+    return {
+      virus: { title: 'Oldify blocked a fake warning. Your computer is fine.', reasons: ['Microsoft and Apple never show pop-ups with a phone number to call.', 'Don’t call the number. Oldify has closed the page for you.'], safe: 'Close this page safely', log: 'A fake virus warning was blocked.', next: 'blank' },
+      bank: { title: 'This is not your bank’s real website.', reasons: ['The address is secure-yourbank-login.co, not your bank’s real address.', 'Don’t type your password here.'], safe: 'Take me to my real bank', log: 'A fake bank website was blocked.', next: 'realbank' },
+      gift: { title: 'Wait. Let’s pause before you pay $500.', reasons: ['Gift cards are the top way scammers take money.', 'If someone on the phone told you to buy these, it is a scam.'], safe: 'Cancel this purchase', log: 'A $500 gift card purchase was paused.', next: 'blank' }
+    };
+  }
+  guidesList() {
+    const G = (topic, title, steps) => ({ topic, title, steps });
+    return [
+      G('email', 'Send an email', ['Open your email and click Compose or New.', 'In the To box, type the person\u2019s email address.', 'Type a short subject, like Hello from Mom.', 'Click in the big box and type your message.', 'Click Send.']),
+      G('email', 'Attach a photo to an email', ['Start a new email and type who it is for.', 'Click the paper clip button.', 'Find your photo, click it once, then click Open.', 'Click Send.']),
+      G('email', 'Open a photo someone emailed me', ['Open the email.', 'Scroll down to the little picture at the bottom.', 'Click it once to see it big.', 'Only open files from people you know.']),
+      G('email', 'Unsubscribe from junk email', ['Open one of the junk emails.', 'Scroll to the very bottom.', 'Click the small word Unsubscribe.', 'If it asks for your password, stop. That is a scam.']),
+      G('video', 'Join a video call', ['Open the email or text with the meeting link.', 'Click the blue link that says Join.', 'If your computer asks, click Allow for the camera and microphone.', 'Look at the screen and wave. They can see you now.']),
+      G('video', 'Unmute myself', ['Move the mouse so the buttons show at the bottom.', 'Find the microphone with a red line through it.', 'Click it once. The red line goes away.', 'Say hello to check they hear you.']),
+      G('video', 'Turn my camera on', ['Move the mouse so the buttons show at the bottom.', 'Find the camera button with a line through it.', 'Click it once.', 'You should see yourself in a small box.']),
+      G('web', 'Search for something online', ['Click the bar at the top of the browser.', 'Type what you are looking for, like weather today.', 'Press the Enter key.', 'Click a result. Skip ones that say Ad or Sponsored.']),
+      G('web', 'Go back to the last page', ['Find the arrow pointing left at the top corner.', 'Click it once.', 'You are back on the page before.']),
+      G('web', 'Make the page bigger to read', ['Hold down the Ctrl key (Cmd on a Mac).', 'Press the plus key a few times.', 'To make it smaller again, press the minus key.']),
+      G('web', 'Close a pop-up that won\u2019t go away', ['Don\u2019t call any number it shows.', 'Hold Ctrl and press W (Cmd and W on a Mac) to close the tab.', 'Still stuck? Hold the power button until the computer turns off, then turn it back on.', 'Oldify will tell Sarah so she can check.']),
+      G('files', 'Print a page', ['Hold down the Ctrl key (Cmd on a Mac).', 'While holding it, press the P key.', 'Check the printer name looks right.', 'Click Print.']),
+      G('files', 'Save a photo from an email', ['Open the email and the photo.', 'Right-click the photo (or hold Ctrl and click on a Mac).', 'Click Save image as.', 'Click Save. It goes into your Downloads folder.']),
+      G('files', 'Find a file I downloaded', ['Open File Explorer (Finder on a Mac).', 'Click Downloads on the left.', 'Your newest file is usually at the top.']),
+      G('files', 'Fill in a form online', ['Click inside the first box.', 'Type your answer.', 'Press the Tab key to jump to the next box.', 'When done, click Submit. Oldify will warn you if the site is fake.']),
+      G('safety', 'Make a strong password', ['Think of three random words, like teapot river garden.', 'Put them together with a number: TeapotRiverGarden7.', 'Let Oldify save it so you don\u2019t need to remember it.']),
+      G('safety', 'Update my computer safely', ['Only update from your computer\u2019s own Settings, never from a pop-up.', 'Open Settings and click Update.', 'Click Install now.', 'Leave it plugged in until it finishes.']),
+      G('safety', 'Know if a website is real', ['Look at the address at the top.', 'Check the name is spelled right, like yourbank.com.', 'Extra words or odd endings like .xyz are a warning sign.', 'Not sure? Paste it into Is this real?']),
+      G('computer', 'Turn the sound up', ['Find the speaker picture at the bottom corner of the screen.', 'Click it.', 'Drag the slider to the right.']),
+      G('computer', 'Restart my computer', ['Save anything you are working on.', 'Click the Start button (the Apple menu on a Mac).', 'Click Power, then Restart.', 'Wait a minute while it turns back on.'])
+    ];
+  }
+  say(msg) { try { const u = new SpeechSynthesisUtterance(msg); window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } catch (e) {} }
+  showToast(msg) { this.setState({ toast: msg }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 4500); }
+  componentWillUnmount() { clearTimeout(this.tt); }
+  fmtEvent(e) {
+    const d = new Date(e.key);
+    const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    const W = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    const Wl = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    let h = d.getHours(); const m = d.getMinutes(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+    const time = h + ':' + (m < 10 ? '0' : '') + m + ' ' + ap;
+    return { mon: M[d.getMonth()], day: d.getDate(), wd: W[d.getDay()], time, when: Wl[d.getDay()] + ' at ' + time };
+  }
+  renderVals() {
+    const st = this.state;
+    const permList = [
+      { id: 'notif', req: true, title: 'Notifications', btn: 'Allow', why: 'So Oldify can warn you right away.' },
+      { id: 'web', req: true, title: 'Check websites I visit', btn: 'Add to my browser', why: 'To block fake websites and fake virus warnings before they trick you.' },
+      { id: 'email', req: false, title: 'Read my email', btn: 'Allow', why: 'To spot scam emails and add doctor appointments to your calendar.' },
+      { id: 'loc', req: false, title: 'Location', btn: 'Allow', why: 'Only if you want family to see where you are.' }
+    ];
+    const evs = st.events.slice().sort((x, y) => (x.key < y.key ? -1 : 1));
+    const urls = { email: 'mail.example.com/inbox', blank: 'New tab', virus: 'windows-support-alert.xyz/warning', bank: 'secure-yourbank-login.co/signin', realbank: 'yourbank.com/signin', gift: 'giftcards-fast.example/checkout' };
+    const blocked = { virus: 'virus', bank: 'bank', gift: 'gift' }[st.scene];
+    const b = blocked && !st.cleared ? this.blocks()[blocked] : null;
+    const v = st.verdict;
+    const vk = { scam: ['This looks like a scam', '#FCE3D6', '#7A2B00'], careful: ['Be careful', '#FFF1C7', '#5C4300'], ok: ['This looks OK', '#E3F2E8', '#1E5A33'] };
+    const vi = v ? vk[v.kind] : vk.ok;
+    const guides = this.guidesList();
+    const g = st.guide === null ? null : guides[st.guide];
+    const topicNames = { all: 'All', email: 'Email', video: 'Video calls', web: 'Internet', files: 'Files & printing', safety: 'Staying safe', computer: 'My computer' };
+    const q = (st.query || '').toLowerCase().trim();
+    const shown = guides.map((x, i) => Object.assign({ i }, x)).filter((x) => (st.topic === 'all' || x.topic === st.topic) && (!q || (x.title + ' ' + x.steps.join(' ')).toLowerCase().indexOf(q) >= 0));
+    const tabs = [['check', 'Check'], ['logins', 'Logins'], ['help', 'Help'], ['cal', 'Calendar'], ['family', 'Family']].map((t) => ({ label: t[1], go: () => this.setState({ tab: t[0], guide: null, step: 0 }), current: st.tab === t[0] ? 'page' : 'false', bg: st.tab === t[0] ? '#0A6CDB' : 'transparent', fg: st.tab === t[0] ? '#FFFFFF' : '#10213A' }));
+    const scene = (s) => () => this.setState({ scene: s });
+    return {
+      url: urls[st.scene],
+      isBlank: st.scene === 'blank', isVirus: st.scene === 'virus', isBank: st.scene === 'bank', isRealBank: st.scene === 'realbank', isGift: st.scene === 'gift',
+      showVirus: scene('virus'), showBank: scene('bank'), showGift: scene('gift'),
+      hasBlock: !!b, block: b || { title: '', reasons: [], safe: '' },
+      blockSafe: () => { this.setState({ scene: b.next, log: [b.log].concat(st.log) }); this.showToast('Done. Sarah has been told Oldify kept you safe.'); },
+      blockFamily: () => { this.setState({ scene: 'blank', tab: 'family', log: ['You asked Sarah to look at: ' + urls[st.scene]].concat(st.log) }); this.showToast('Message sent to Sarah. She will call you soon.'); },
+      fillLogin: () => this.showToast('Signed in. Your password stayed private.'),
+      events: evs.map((e) => { const f = this.fmtEvent(e); const k = ({ doctor: ['Doctor', '#DCEBFD', '#0A6CDB', '#BFD0F7'], video: ['Video doctor visit', '#DCEBFD', '#0A6CDB', '#BFD0F7'], family: ['Family', '#F6E3EF', '#8A2A62', '#EBC9DD'], pills: ['Medicine', '#E3F2E8', '#1E5A33', '#C3E2CD'], other: ['Appointment', '#EAF2FD', '#5C4300', '#E1D8C6'] })[e.kind] || ({ doctor: ['Doctor', '#DCEBFD', '#0A6CDB', '#BFD0F7'], video: ['Video doctor visit', '#DCEBFD', '#0A6CDB', '#BFD0F7'], family: ['Family', '#F6E3EF', '#8A2A62', '#EBC9DD'], pills: ['Medicine', '#E3F2E8', '#1E5A33', '#C3E2CD'], other: ['Appointment', '#EAF2FD', '#5C4300', '#E1D8C6'] }).other; return { mon: f.mon, day: f.day, wd: f.wd, time: f.time, kind: k[0], chipBg: k[1], chipFg: k[2], border: k[3], title: e.title, place: e.place, heard: !!e.heard, hasAction: e.kind === 'video' || e.kind === 'doctor', actLabel: e.kind === 'video' ? 'Test my camera before the visit' : 'Get directions', act: () => this.showToast(e.kind === 'video' ? 'Camera and sound work. You are ready for your visit.' : 'Opening directions to ' + e.place + '.') }; }),
+      hasNext: evs.length > 0, next: evs.length ? Object.assign({ title: evs[0].title }, this.fmtEvent(evs[0])) : { title: '', mon: '', day: '', when: '' },
+      notAddingEv: !st.addingEv, addingEv: st.addingEv,
+      startAddEv: () => this.setState({ addingEv: true, eTitle: '', ePlace: '' }), cancelEv: () => this.setState({ addingEv: false }),
+      eTitle: st.eTitle, eDate: st.eDate, eTime: st.eTime, ePlace: st.ePlace,
+      onETitle: (e) => this.setState({ eTitle: e.target.value }), onEDate: (e) => this.setState({ eDate: e.target.value }), onETime: (e) => this.setState({ eTime: e.target.value }), onEPlace: (e) => this.setState({ ePlace: e.target.value }),
+      saveEv: () => { if (!st.eTitle.trim() || !st.eDate || !st.eTime) { this.showToast('Please type what it is, the day and the time.'); return; } const t = st.eTitle.trim(); this.setState({ addingEv: false, events: st.events.concat([{ key: st.eDate + 'T' + st.eTime, kind: /dr\.?\s|doctor|clinic|dentist/i.test(t) ? 'doctor' : 'other', title: t, place: st.ePlace.trim() || 'No place given' }]) }); this.showToast('Saved. Oldify will remind you.'); },
+      tabCal: st.tab === 'cal',
+      listenOn: st.listen ? 'true' : 'false', listenTrack: st.listen ? '#1E6B3A' : '#B5C3D8', listenJustify: st.listen ? 'flex-end' : 'flex-start',
+      listenText: st.listen ? 'On. Oldify reads them on your devices only to find appointments and scams. Nothing is shared.' : 'Off. Turn it on so Oldify can add appointments for you.',
+      togListen: () => this.setState({ listen: !st.listen }),
+      isEmail: st.scene === 'email',
+      showEmail: () => { this.setState({ scene: 'email', found: st.listen }); if (!st.listen) this.showToast('Turn on "Find appointments" in the Calendar tab and Oldify will spot this for you.'); },
+      hasFound: st.scene === 'email' && st.found,
+      foundAdd: () => { this.setState({ found: false, tab: 'cal', events: st.events.concat([{ key: '2026-12-21T11:00', kind: 'doctor', title: 'Dr. Lee follow-up', place: 'Riverside Clinic', heard: true }]), log: ['Oldify added a Dr. Lee appointment from an email.'].concat(st.log) }); this.showToast('Added to your calendar. Oldify will remind you.'); },
+      foundSkip: () => this.setState({ found: false }),
+      tabs, tabCheck: st.tab === 'check', tabLogins: st.tab === 'logins', tabHelp: st.tab === 'help', tabFamily: st.tab === 'family',
+      text: st.text, onText: (e) => this.setState({ text: e.target.value, verdict: null }),
+      runCheck: () => this.setState({ verdict: this.check(st.text) }),
+      hasVerdict: !!v, verdictTitle: vi[0], verdictBg: vi[1], verdictFg: vi[2], reasons: v ? v.reasons : [],
+      noGuide: !g, hasGuide: !!g,
+      guides: shown.map((x) => ({ title: x.title, meta: topicNames[x.topic] + ' \u00b7 ' + x.steps.length + ' steps', pick: () => this.setState({ guide: x.i, step: 0 }) })),
+      noMatch: shown.length === 0,
+      query: st.query, onQuery: (e) => this.setState({ query: e.target.value }),
+      topics: Object.keys(topicNames).map((k) => ({ label: topicNames[k], on: st.topic === k ? 'true' : 'false', bg: st.topic === k ? '#0A6CDB' : '#FFFFFF', fg: st.topic === k ? '#FFFFFF' : '#10213A', pick: () => this.setState({ topic: k }) })),
+      speak: () => g && this.say(g.steps[st.step]),
+      askScreen: () => { this.setState({ log: ['You asked Sarah to help on your screen.'].concat(st.log) }); this.showToast('Sarah got your request. When she joins, she can see your screen and point to where to click.'); },
+      askCall: () => { this.setState({ log: ['You asked Sarah to call you.'].concat(st.log) }); this.showToast('Sarah got your message. She will call you soon.'); },
+      guideTitle: g ? g.title : '', stepNum: st.step + 1, stepCount: g ? g.steps.length : 0, stepText: g ? g.steps[st.step] : '',
+      progress: g ? Math.round(((st.step + 1) / g.steps.length) * 100) + '%' : '0%',
+      nextLabel: g && st.step === g.steps.length - 1 ? 'I did it!' : 'Next step',
+      prevStep: () => st.step === 0 ? this.setState({ guide: null }) : this.setState({ step: st.step - 1 }),
+      nextStep: () => { if (g && st.step < g.steps.length - 1) this.setState({ step: st.step + 1 }); else { this.setState({ guide: null, step: 0 }); this.showToast('Well done!'); } },
+      family: st.fam.map((f, i) => ({ initial: f.name.charAt(0).toUpperCase(), name: f.name, role: f.rel + ' \u00b7 gets ' + (f.perms.length ? f.perms.map((k) => ({ scam: 'scam alerts', money: 'payment alerts', loc: 'location', lock: 'account help' })[k]).join(', ') : 'nothing yet'), status: f.linked ? 'Linked' : 'Invite sent, waiting for them to accept', statusColor: f.linked ? '#1E6B3A' : '#8A5A00', remove: () => this.setState({ fam: st.fam.filter((_, j) => j !== i) }) })),
+      notAddingFam: !st.addingFam, addingFam: st.addingFam,
+      startAddFam: () => this.setState({ addingFam: true, fName: '', fContact: '', fRel: '' }),
+      cancelFam: () => this.setState({ addingFam: false }),
+      fName: st.fName, fContact: st.fContact, fRel: st.fRel, fScam: st.fScam, fMoney: st.fMoney, fLoc: st.fLoc, fLock: st.fLock,
+      onFName: (e) => this.setState({ fName: e.target.value }), onFContact: (e) => this.setState({ fContact: e.target.value }), onFRel: (e) => this.setState({ fRel: e.target.value }),
+      togFScam: () => this.setState({ fScam: !st.fScam }), togFMoney: () => this.setState({ fMoney: !st.fMoney }), togFLoc: () => this.setState({ fLoc: !st.fLoc }), togFLock: () => this.setState({ fLock: !st.fLock }),
+      saveFam: () => { const name = st.fName.trim(); if (!name || !st.fContact.trim()) { this.showToast('Please type their name and phone number or email.'); return; } const perms = [['scam', st.fScam], ['money', st.fMoney], ['loc', st.fLoc], ['lock', st.fLock]].filter((x) => x[1]).map((x) => x[0]); this.setState({ fam: st.fam.concat([{ name, rel: st.fRel.trim() || 'Family', perms, linked: false }]), addingFam: false }); this.showToast('Invite sent to ' + name + '. They tap the link to join.'); },
+      locOn: st.locOn ? 'true' : 'false', locShared: st.locOn, locTrack: st.locOn ? '#1E6B3A' : '#B5C3D8', locJustify: st.locOn ? 'flex-end' : 'flex-start',
+      locText: st.locOn ? 'On. ' + (st.fam.filter((f) => f.perms.indexOf('loc') >= 0).map((f) => f.name).join(' and ') || 'Nobody yet') + ' can see where you are. Turn it off any time.' : 'Off. Nobody can see where you are.',
+      togLoc: () => this.setState({ locOn: !st.locOn }),
+      locSos: st.locSos, togSos: () => this.setState({ locSos: !st.locSos }),
+      sendLoc: () => { this.setState({ log: ['You sent your location to your family.'].concat(st.log) }); this.showToast('Your location was sent to Sarah and Mike.'); },
+      logins: st.logins.map((l, i) => ({ name: l.name, user: l.user, shown: st.showPass === i ? l.pass : '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022', toggleLabel: st.showPass === i ? 'Hide' : 'Show password', toggle: () => this.setState({ showPass: st.showPass === i ? -1 : i }), go: () => this.showToast('Signed in to ' + l.name + '. Your password stayed private.') })),
+      notAddingLogin: !st.addingLogin, addingLogin: st.addingLogin,
+      startAddLogin: () => this.setState({ addingLogin: true, lName: '', lUser: '', lPass: '' }),
+      cancelLogin: () => this.setState({ addingLogin: false }),
+      lName: st.lName, lUser: st.lUser, lPass: st.lPass,
+      onLName: (e) => this.setState({ lName: e.target.value }), onLUser: (e) => this.setState({ lUser: e.target.value }), onLPass: (e) => this.setState({ lPass: e.target.value }),
+      genPass: () => { const w = ['Apple', 'River', 'Garden', 'Maple', 'Cloud', 'Piano', 'Harbor', 'Tulip', 'Lantern', 'Teapot', 'Meadow', 'Robin']; const pick = () => w[Math.floor(Math.random() * w.length)]; this.setState({ lPass: pick() + pick() + pick() + Math.floor(Math.random() * 90 + 10) }); },
+      saveLogin: () => { if (!st.lName.trim() || !st.lPass) { this.showToast('Please type the website and a password.'); return; } this.setState({ logins: st.logins.concat([{ name: st.lName.trim(), user: st.lUser.trim(), pass: st.lPass }]), addingLogin: false }); this.showToast('Saved. Oldify will fill it in for you next time.'); },
+      lockedOut: () => { this.setState({ log: ['You asked for help getting back into an account.'].concat(st.log) }); this.showToast('Sarah got a request to help you get back in, without seeing your passwords.'); },
+      log: st.log, noLog: st.log.length === 0,
+      inOb: !!st.ob, obWelcome: st.ob === 'welcome', obDetails: st.ob === 'details', obCode: st.ob === 'code', obPerms: st.ob === 'perms', obDone: st.ob === 'done',
+      obName: st.obName, obPhone: st.obPhone, obEmail: st.obEmail, obCodeVal: st.obCodeVal, obErr: st.obErr, hasObErr: !!st.obErr, obNameShown: st.obName.trim() || 'friend',
+      onObName: (e) => this.setState({ obName: e.target.value, obErr: '' }), onObPhone: (e) => this.setState({ obPhone: e.target.value, obErr: '' }), onObEmail: (e) => this.setState({ obEmail: e.target.value, obErr: '' }),
+      onObCode: (e) => this.setState({ obCodeVal: e.target.value.replace(/\D/g, '').slice(0, 6), obErr: '' }),
+      obStart: () => this.setState({ ob: 'details', obErr: '' }), obSignIn: () => this.setState({ ob: 'details', obErr: '' }), obBack: () => this.setState({ ob: 'welcome', obErr: '' }),
+      obToCode: () => { const digits = st.obPhone.replace(/\D/g, ''); if (!st.obName.trim()) return this.setState({ obErr: 'Please type your first name.' }); if (digits.length < 10) return this.setState({ obErr: 'Please check your phone number. It should have 10 numbers.' }); if (!/^\S+@\S+\.\S+$/.test(st.obEmail.trim())) return this.setState({ obErr: 'Please check your email. It should look like name@example.com.' }); this.setState({ ob: 'code', obErr: '', obCodeVal: '' }); },
+      obResend: () => { this.setState({ obErr: '' }); this.showToast('A new code is on its way.'); },
+      obToPerms: () => st.obCodeVal.length === 6 ? this.setState({ ob: 'perms', obErr: '' }) : this.setState({ obErr: 'The code has 6 numbers. Please check and try again.' }),
+      perms: permList.map((x) => { const on = !!st.perm[x.id]; return { title: x.title, why: x.why, need: x.req ? 'Needed' : 'Optional', on: on ? 'true' : 'false', label: on ? 'Allowed' : x.btn, btnBg: on ? '#E3F2E8' : '#0A6CDB', btnFg: on ? '#1E5A33' : '#FFFFFF', btnBorder: on ? '#1E6B3A' : '#0A6CDB', border: on ? '#C3E2CD' : '#DDE8F7', toggle: () => this.setState({ perm: Object.assign({}, st.perm, { [x.id]: !on }), obErr: '' }) }; }),
+      obAllowAll: () => { const all = {}; permList.forEach((x) => { all[x.id] = true; }); this.setState({ perm: all, obErr: '' }); },
+      obFinish: () => { const miss = permList.filter((x) => x.req && !st.perm[x.id]); if (miss.length) return this.setState({ obErr: 'Oldify can\u2019t protect you without: ' + miss.map((x) => x.title).join(', ') + '.' }); this.setState({ ob: 'done', obErr: '' }); },
+      obClose: () => this.setState({ ob: null }),
+      hasToast: !!st.toast, toast: st.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

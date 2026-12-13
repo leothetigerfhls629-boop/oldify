@@ -1,0 +1,27 @@
+:root{--blue:#1F4FD1;--blue-d:#163A9C;--ink:#1B1B1B;--sub:#3D392F;--bg:#FFFDF8;--line:#E9E3D6;--green:#1E6B3A;--green-bg:#E3F2E8;--err-bg:#FCE3D6;--err:#7A2B00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:19px;line-height:1.45}
+main{max-width:480px;margin:0 auto;padding:32px 20px 48px;display:flex;flex-direction:column;gap:18px;min-height:100vh}
+h1{margin:0;font-size:2em;line-height:1.2}
+p{margin:0;color:var(--sub);font-size:1.05em}
+.step{font-weight:700;color:var(--blue)}
+label{font-weight:700;display:flex;flex-direction:column;gap:8px}
+input{font:inherit;font-size:1.1em;min-height:58px;padding:0 14px;border:2px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);width:100%}
+input:focus{outline:3px solid var(--blue);outline-offset:2px}
+.code{font-size:1.8em;letter-spacing:.4em;text-align:center}
+button{font:inherit;font-weight:700;font-size:1.1em;min-height:60px;border-radius:14px;cursor:pointer;padding:0 16px}
+.primary{border:none;background:var(--blue);color:#fff}
+.primary:hover{background:var(--blue-d)}
+.primary:disabled{opacity:.6;cursor:wait}
+.secondary{border:2px solid var(--blue);background:#fff;color:var(--blue)}
+.link{border:none;background:none;color:var(--sub);text-decoration:underline;min-height:44px;font-weight:400;font-size:1em}
+.alert{background:var(--err-bg);color:var(--err);border-radius:12px;padding:12px 14px;font-weight:700}
+.info{background:#DCE5FB;color:#132C70;border-radius:12px;padding:12px 14px}
+.ok{background:var(--green-bg);color:#1E5A33;border-radius:12px;padding:12px 14px;font-weight:700}
+.card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.card.on{border-color:#C3E2CD}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card .title{font-weight:700;font-size:1.1em}
+.card .need{font-size:.85em;font-weight:700;color:var(--sub)}
+.card button.allowed{background:var(--green-bg);color:#1E5A33;border:2px solid var(--green)}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px}
