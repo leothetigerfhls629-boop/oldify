@@ -87,9 +87,10 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 const canShareScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
 
 import * as gcal from './gcal.js';
+import * as helperApi from './helper.js';
 
 // ---------- Screen ----------
-export function mountHome(root, { name, onSignOut }) {
+export function mountHome(root, { name, uid, onSignOut }) {
   const st = {
     tab: 'home', big: load('oldify-big', false),
     text: '', verdict: null,
@@ -97,12 +98,35 @@ export function mountHome(root, { name, onSignOut }) {
     topic: 'all', query: '', guide: null, step: 0,
     events: load('oldify-events', []), addingEv: false,
     gEvents: load('oldify-gcal', []), gOn: !!load('oldify-gcal-on', false) && gcal.gcalReady(), gDeletes: load('oldify-gcal-del', []), gSync: load('oldify-gcal-time', 0), gBusy: false,
-    family: load('oldify-family', []), famForm: null, editFam: null,
+    family: load('oldify-family', []), famForm: null, editFam: null, invite: null, inviteBusy: false,
     msg: '',
     browser: null,
     share: null, // { status, url, stop } while sharing the screen
     showInstall: !isStandalone() && Date.now() > (load('oldify-install-later', 0) || 0)
   };
+  // Give every family member a stable id (older saved lists may not have one).
+  let changedIds = false;
+  st.family.forEach((f) => { if (!f.id) { f.id = 'f' + Math.random().toString(36).slice(2) + Date.now().toString(36); changedIds = true; } });
+  if (changedIds) store('oldify-family', st.family);
+  const syncCloud = () => { if (uid) helperApi.syncOwnerData(uid, { family: st.family, events: st.events }); };
+  syncCloud();
+  // Watch each not-yet-claimed family member so the Family tab updates the moment someone accepts their invite.
+  const watchedLinks = new Set();
+  function watchPendingLinks() {
+    if (!uid) return;
+    st.family.forEach((f) => {
+      if (f.helperUid || watchedLinks.has(f.id)) return;
+      watchedLinks.add(f.id);
+      helperApi.watchFamilyLink(uid, f.id, (helperUid, helperName) => {
+        const match = st.family.find((x) => x.id === f.id); if (!match) return;
+        match.helperUid = helperUid; match.helperName = helperName;
+        store('oldify-family', st.family); flash(helperName + ' has signed in to help you.'); 
+      });
+    });
+  }
+  watchPendingLinks();
+  const logAlert = (kind, text, familyIds) => { if (uid) helperApi.logAlert(uid, { kind, text, familyIds }); };
+
   let msgTimer;
   const flash = (m) => { st.msg = m; draw(); clearTimeout(msgTimer); msgTimer = setTimeout(() => { st.msg = ''; const t = root.querySelector('.toast'); if (t) t.remove(); }, 5000); };
   const go = (patch) => { Object.assign(st, patch); draw(); window.scrollTo(0, 0); };
@@ -208,7 +232,7 @@ export function mountHome(root, { name, onSignOut }) {
       <textarea id="msg" rows="6">${esc(st.text)}</textarea>
       <button class="primary" id="runCheck">Check it for me</button>
       ${v ? `<section class="verdict ${v.kind}" role="status"><h2>${v.title}</h2><p>${v.sub}</p>${v.reasons.map((r) => `<div class="reason">${esc(r)}</div>`).join('')}</section>` : ''}
-      ${v && v.kind !== 'ok' && helper ? `<a class="button secondary" href="${smsLink(helper.phone, 'Hi ' + helper.name + ', I got this message. Is it a scam?\n\n' + st.text.slice(0, 300))}">Ask ${esc(helper.name)} about it</a>` : ''}
+      ${v && v.kind !== 'ok' && helper ? `<a class="button secondary" data-alert="scam" data-alert-ids="${esc(helper.id)}" data-alert-text="${esc(st.text.slice(0, 300))}" href="${smsLink(helper.phone, 'Hi ' + helper.name + ', I got this message. Is it a scam?\n\n' + st.text.slice(0, 300))}">Ask ${esc(helper.name)} about it</a>` : ''}
       ${v && v.kind !== 'ok' && /pay|gift ?card|bitcoin|crypto|wire|zelle|venmo|cash app|\$\d/.test(st.text.toLowerCase()) ? '<button class="secondary" data-tab="pay">They want money? Check before you pay</button>' : ''}
       <p class="small">Oldify checks for common scam signs. It can’t be sure, so when in doubt, don’t act.</p>`;
   }
@@ -232,7 +256,7 @@ export function mountHome(root, { name, onSignOut }) {
       </fieldset>
       <button class="primary" id="payCheck">Check before I pay</button>
       ${v ? `<section class="verdict ${v.kind}" role="status"><h2>${v.title}</h2><p>${v.sub}</p>${v.reasons.map((r) => `<div class="reason">${esc(r)}</div>`).join('')}</section>
-        ${moneyFam.length && (v.kind !== 'ok' || v.big) ? `<a class="button primary-link" href="${smsLink(moneyFam.map((f) => f.phone).join(','), alertText)}">Tell ${esc(moneyFam.map((f) => f.name).join(' and '))}</a>` : ''}
+        ${moneyFam.length && (v.kind !== 'ok' || v.big) ? `<a class="button primary-link" data-alert="pay" data-alert-ids="${esc(moneyFam.map((f) => f.id).join(','))}" data-alert-text="${esc(alertText)}" href="${smsLink(moneyFam.map((f) => f.phone).join(','), alertText)}">Tell ${esc(moneyFam.map((f) => f.name).join(' and '))}</a>` : ''}
         ${!moneyFam.length && (v.kind !== 'ok' || v.big) ? `<p class="small">Nobody gets money alerts yet. Add a family helper and choose “Big payments” so you can tell them here.</p>` : ''}
         ${v.kind !== 'ok' ? '<p class="small">If you already paid, call your bank right away using the number on the back of your card.</p>' : ''}` : ''}`;
   }
@@ -248,7 +272,7 @@ export function mountHome(root, { name, onSignOut }) {
         <p class="bigstep">${esc(g.steps[st.step])}</p>
         <button class="secondary" id="speak">Read it out loud</button>
         <div class="row"><button class="secondary" id="prev">Back</button><button class="primary" id="next">${last ? 'I did it!' : 'Next step'}</button></div>
-        ${helpP ? `<a class="button link-btn" href="${smsLink(helpP.phone, 'Hi ' + helpP.name + ', can you help me? I’m stuck on: ' + g.title)}">Still stuck? Text ${esc(helpP.name)}</a>` : ''}`;
+        ${helpP ? `<a class="button link-btn" data-alert="help" data-alert-ids="${esc(helpP.id)}" data-alert-text="${esc(g.title)}" href="${smsLink(helpP.phone, 'Hi ' + helpP.name + ', can you help me? I’m stuck on: ' + g.title)}">Still stuck? Text ${esc(helpP.name)}</a>` : ''}`;
     }
     const norm = (t) => t.toLowerCase().replace(/[^a-z0-9 ]/g, '');
     const q = norm(st.query).trim();
@@ -316,7 +340,7 @@ export function mountHome(root, { name, onSignOut }) {
       <h1>My calendar</h1>
       <p>${notifOk ? 'Oldify reminds you 1 hour before each appointment while Oldify is open.' : 'Turn on notifications to get reminders.'}</p>
       ${googleBox()}
-      ${evs.length ? evs.map((e) => { const f = fmt(e.when, e.allDay); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div>${e.google ? '<span class="gtag">Google Calendar</span><br>' : ''}<strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${st.gOn ? '' : calButtons(e)}${tellFam.length ? `<a class="button primary-link" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
+      ${evs.length ? evs.map((e) => { const f = fmt(e.when, e.allDay); return `<div class="event"><span class="date"><b>${f.mon}</b><strong>${f.day}</strong></span><div>${e.google ? '<span class="gtag">Google Calendar</span><br>' : ''}<strong>${esc(e.title)}</strong><br>${esc(f.long)}${e.place ? '<br>' + esc(e.place) : ''}<div class="row small-row">${e.place && !/video/i.test(e.place) ? `<a class="button secondary" target="_blank" rel="noopener" href="https://maps.google.com/?q=${encodeURIComponent(e.place)}">Directions</a>` : ''}<button class="secondary" data-del="${esc(e.id)}">Remove</button></div>${st.gOn ? '' : calButtons(e)}${tellFam.length ? `<a class="button primary-link" data-alert="appt" data-alert-ids="${esc(tellFam.map((f) => f.id).join(','))}" data-alert-text="${esc(e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : ''))}" href="${smsLink(tellFam.map((f) => f.phone).join(','), 'Reminder: I have ' + e.title + ' on ' + f.long + (e.place ? ' at ' + e.place : '') + '.')}">Tell my family</a>` : ''}</div></div>`; }).join('') : '<p>No appointments yet.</p>'}
       ${evs.length && st.family.length && !tellFam.length ? '<p class="small">To use Tell my family, go to Family and let someone get appointment reminders.</p>' : ''}
       ${st.addingEv ? `
         <section class="form">
@@ -374,13 +398,25 @@ export function mountHome(root, { name, onSignOut }) {
       <a class="button secondary" href="${smsLink(who.map((f) => f.phone).join(','), msg)}">Text it to ${esc(names)}</a>` : ''}
       <button class="danger" id="shareStop">Stop sharing</button></section>`;
   }
+  function inviteBox(f) {
+    if (uid === undefined || uid === null) return '<p class="small">Sign-in isn’t finished yet, so accounts can’t be set up.</p>';
+    if (f.helperUid) return `<div class="helperstatus"><span class="gtag">Has their own Oldify account</span><button class="link" data-unlink="${esc(f.id)}">Remove their account</button></div>`;
+    if (st.invite && st.invite.familyId === f.id) {
+      const msg = 'Hi ' + f.name + ', sign in to Oldify here to help me: ' + st.invite.url;
+      return `<section class="form"><p>Send this link to ${esc(f.name)}. It lets them sign in and see your appointments and alerts.</p><div class="linkbox">${esc(st.invite.url)}</div>
+        <div class="row small-row"><a class="button secondary" href="${smsLink(f.phone, msg)}">Text it</a><button class="secondary" id="inviteCopy">Copy link</button></div>
+        <button class="link" id="inviteDone">Done</button></section>`;
+    }
+    return `<button class="link" data-invite="${esc(f.id)}" ${st.inviteBusy ? 'disabled' : ''}>${st.inviteBusy ? 'Making the link…' : 'Give ' + esc(f.name) + ' their own Oldify account'}</button>`;
+  }
   function familyView() {
     return `
       <h1>My family helpers</h1>
       <p>Add the people you trust and choose what each one gets.</p>
       ${st.family.map((f, i) => `<div class="person"><span class="avatar">${esc(f.name.charAt(0).toUpperCase())}</span><div><strong>${esc(f.name)}</strong><br><small>${esc(f.rel)} · ${esc(f.phone)}</small><br><small>${summary(f)}</small></div></div>
         <div class="row"><a class="button secondary" href="tel:${esc(f.phone.replace(/[^\d+]/g, ''))}">Call</a><a class="button secondary" href="${smsLink(f.phone, 'Hi ' + f.name + ', can you help me with something?')}">Text for help</a></div>
-        ${st.editFam === i ? '' : `<button class="link" data-editfam="${i}">Change what ${esc(f.name)} gets</button>`}`).join('')}
+        ${st.editFam === i ? '' : `<button class="link" data-editfam="${i}">Change what ${esc(f.name)} gets</button>`}
+        ${inviteBox(f)}`).join('')}
       ${st.famForm ? famForm() : `<button class="primary" id="fAdd">+ Add a family helper</button>`}
       ${st.family.length ? shareBox() : ''}
       ${st.family.length ? `<section class="form"><h2>My location</h2><p>Send a map link showing where you are right now to everyone who can see your location.</p><button class="primary" id="sendLoc">Send where I am</button></section>` : ''}`;
@@ -428,13 +464,14 @@ export function mountHome(root, { name, onSignOut }) {
       if (!title || !date || !time) return flash('Please type what it is, the day and the time.');
       st.events.push({ id: String(Date.now()), title, when: date + 'T' + time, place: $('evPlace').value.trim() });
       store('oldify-events', st.events); scheduleReminders(); go({ addingEv: false }); flash('Saved to your calendar.');
+      syncCloud();
       if (st.gOn) runSync(true, false, true);
     });
     root.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', () => {
       const id = b.dataset.del, ev = st.events.concat(st.gEvents).find((e) => e.id === id);
       if (ev && ev.gid && st.gOn) st.gDeletes.push(ev.gid);
       st.events = st.events.filter((e) => e.id !== id); st.gEvents = st.gEvents.filter((e) => e.id !== id);
-      saveCal(); scheduleReminders(); draw();
+      saveCal(); scheduleReminders(); draw(); syncCloud();
       if (st.gOn) runSync(true, false, true);
     }));
     const readForm = () => {
@@ -449,6 +486,21 @@ export function mountHome(root, { name, onSignOut }) {
       const i = +b.dataset.editfam, f = st.family[i], p = permsOf(f);
       st.editFam = i; st.famForm = { name: f.name, phone: f.phone, rel: f.rel, mode: p.mode, alerts: { ...blankForm().alerts, ...p.alerts }, screen: !!p.screen, loc: !!p.loc }; draw();
     }));
+    root.querySelectorAll('[data-invite]').forEach((b) => b.addEventListener('click', async () => {
+      const f = st.family.find((x) => x.id === b.dataset.invite); if (!f || st.inviteBusy) return;
+      st.inviteBusy = true; draw();
+      try { const { url } = await helperApi.createInvite(uid, name, f); st.invite = { familyId: f.id, url }; }
+      catch { flash('Couldn’t make the link. Check your internet and try again.'); }
+      st.inviteBusy = false; draw();
+    }));
+    on('inviteCopy', async () => { try { await navigator.clipboard.writeText(st.invite.url); flash('Link copied. Paste it in a text or email.'); } catch { flash('Couldn’t copy. Select the link and copy it yourself.'); } });
+    on('inviteDone', () => { st.invite = null; draw(); });
+    root.querySelectorAll('[data-unlink]').forEach((b) => b.addEventListener('click', async () => {
+      const f = st.family.find((x) => x.id === b.dataset.unlink); if (!f) return;
+      try { await helperApi.unlinkHelper(uid, f.id, f.helperUid); } catch {}
+      f.helperUid = null; f.helperName = null; store('oldify-family', st.family); syncCloud(); draw();
+      flash('Their account no longer sees your appointments.');
+    }));
     root.querySelectorAll('input[name=fMode]').forEach((r) => r.addEventListener('change', () => { readForm(); draw(); }));
     on('fCancel', () => { st.famForm = null; st.editFam = null; draw(); });
     on('fSave', () => {
@@ -456,10 +508,12 @@ export function mountHome(root, { name, onSignOut }) {
       const name = f.name.trim(), phone = f.phone.trim(), rel = f.rel.trim() || 'Family';
       if (!name || phone.replace(/\D/g, '').length < 10) return flash('Please type their name and a 10-number phone number.');
       if (f.mode === 'some' && !ALERTS.some(([k]) => f.alerts[k])) return flash('Pick at least one alert, or choose All alerts.');
-      const person = { name, phone, rel, perms: { mode: f.mode, alerts: { ...f.alerts }, screen: f.screen, loc: f.loc } };
+      const existing = st.editFam === null ? null : st.family[st.editFam];
+      const person = { id: (existing && existing.id) || ('f' + Math.random().toString(36).slice(2) + Date.now().toString(36)), name, phone, rel, perms: { mode: f.mode, alerts: { ...f.alerts }, screen: f.screen, loc: f.loc }, helperUid: existing ? existing.helperUid : null, helperName: existing ? existing.helperName : null };
       if (st.editFam === null) st.family.push(person); else st.family[st.editFam] = person;
       store('oldify-family', st.family); const was = st.editFam; st.famForm = null; st.editFam = null; draw();
       flash(was === null ? name + ' was added.' : 'Saved what ' + name + ' gets.');
+      syncCloud(); watchPendingLinks();
     });
     on('shareStart', async () => {
       st.share = { status: 'starting', url: '', stop: () => {} }; draw();
@@ -491,6 +545,10 @@ export function mountHome(root, { name, onSignOut }) {
 
   // Windows and Linux computers can't send texts or make calls. Help instead of doing nothing.
   const canPhone = /Android|iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
+  root.addEventListener('click', (e) => {
+    const al = e.target.closest && e.target.closest('[data-alert]');
+    if (al) logAlert(al.dataset.alert, al.dataset.alertText || '', (al.dataset.alertIds || '').split(',').filter(Boolean));
+  });
   root.addEventListener('click', async (e) => {
     const a = e.target.closest && e.target.closest('a[href^="sms:"],a[href^="tel:"]');
     if (!a || canPhone) return;

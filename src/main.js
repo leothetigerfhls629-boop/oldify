@@ -5,8 +5,20 @@ import {
 } from 'firebase/auth';
 import { firebaseConfig } from './firebase-config.js';
 import { mountHome } from './home.js';
+import { mountHelper } from './helperview.js';
+import { claimInvite, whoDoIHelp, peekInvite } from './helper.js';
 
 const app = document.getElementById('app');
+
+// A family helper opened an invite link: stash it so it survives the email sign-in round trip.
+(function stashHelperLink() {
+  const url = new URL(location.href);
+  const link = url.searchParams.get('helper');
+  if (!link) return;
+  localStorage.setItem('oldify-helper-link', link);
+  url.searchParams.delete('helper');
+  history.replaceState(null, '', url.pathname + url.search);
+})();
 
 // If the page styles didn't load (an old cached copy right after an update), reload once with fresh files.
 window.addEventListener('load', () => {
@@ -27,7 +39,7 @@ if (configured) {
 
 const state = {
   step: 'loading', name: '', phone: '', email: '', error: '', busy: false,
-  confirmation: null, perms: {}, method: 'sms'
+  confirmation: null, perms: {}, method: 'sms', helperInfo: null, helperPreview: null
 };
 const saved = JSON.parse(localStorage.getItem('oldify-profile') || '{}');
 Object.assign(state, { name: saved.name || '', phone: saved.phone || '', email: saved.email || '' });
@@ -151,11 +163,36 @@ async function finishEmailLink() {
     history.replaceState(null, '', location.pathname);
     const returning = localStorage.getItem('oldify-signin-mode') === 'return';
     localStorage.removeItem('oldify-signin-mode');
-    set({ step: returning ? 'home' : 'perms', method: 'email', error: '' });
+    state.method = 'email';
+    await afterSignedIn(cred.user, { returning });
   } catch (e) {
     set({ step: 'details', error: friendlyError(e) });
   }
   return true;
+}
+
+// Decide where to send a signed-in person: their own Oldify, or a family helper's view.
+let helperUnsub = null;
+async function afterSignedIn(user, { returning }) {
+  const pendingLink = localStorage.getItem('oldify-helper-link');
+  if (pendingLink) {
+    localStorage.removeItem('oldify-helper-link');
+    try {
+      const inv = await claimInvite(pendingLink, user.uid, state.name || user.displayName || 'Helper');
+      set({ step: 'helperHome', error: '', helperInfo: { ownerUid: inv.ownerUid, ownerName: inv.ownerName, familyId: inv.familyId } });
+      return;
+    } catch (e) { /* maybe already claimed by this account before; fall through below */ }
+  }
+  try {
+    const owners = await whoDoIHelp(user.uid);
+    const first = Object.entries(owners)[0];
+    if (first) {
+      const [ownerUid, info] = first;
+      set({ step: 'helperHome', error: '', helperInfo: { ownerUid, ownerName: info.ownerName, familyId: info.familyId } });
+      return;
+    }
+  } catch { /* not a helper, or offline: carry on as normal */ }
+  set({ step: returning ? 'home' : 'perms', error: '' });
 }
 
 function render() {
@@ -163,12 +200,26 @@ function render() {
   if (s.step === 'home') {
     app.classList.add('home');
     const who = (auth && auth.currentUser) || {};
-    mountHome(app, { name: s.name || who.displayName || saved.name || '', onSignOut: async () => { await signOut(auth); app.classList.remove('home'); set({ step: 'welcome', confirmation: null, perms: {} }); } });
+    mountHome(app, { name: s.name || who.displayName || saved.name || '', uid: who.uid || null, onSignOut: async () => { await signOut(auth); app.classList.remove('home'); set({ step: 'welcome', confirmation: null, perms: {}, helperInfo: null }); } });
+    return;
+  }
+  if (s.step === 'helperHome' && s.helperInfo) {
+    app.classList.add('home');
+    const who = (auth && auth.currentUser) || {};
+    if (helperUnsub) helperUnsub();
+    helperUnsub = mountHelper(app, {
+      helperName: s.name || who.displayName || '',
+      ownerUid: s.helperInfo.ownerUid, ownerName: s.helperInfo.ownerName, familyId: s.helperInfo.familyId,
+      onSignOut: async () => { if (helperUnsub) { helperUnsub(); helperUnsub = null; } await signOut(auth); app.classList.remove('home'); set({ step: 'welcome', confirmation: null, perms: {}, helperInfo: null }); }
+    });
     return;
   }
   app.classList.remove('home');
   const err = s.error ? `<div class="alert" role="alert">${esc(s.error)}</div>` : '';
   let h = '';
+  if (s.helperPreview && ['welcome', 'signin', 'details', 'checkEmail'].includes(s.step)) {
+    h += `<div class="info">You’re signing in to help <strong>${esc(s.helperPreview.ownerName)}</strong> on Oldify.</div>`;
+  }
   if (!configured) {
     h += `<div class="info"><strong>Setup needed:</strong> paste your Firebase settings into <code>src/firebase-config.js</code>. Until then, codes can’t be sent.</div>`;
   }
@@ -331,13 +382,16 @@ function bind() {
 (async function start() {
   if (!configured) { state.step = 'welcome'; render(); return; }
   render();
+  const pendingLink = localStorage.getItem('oldify-helper-link');
+  if (pendingLink) peekInvite(pendingLink).then((inv) => { if (inv) set({ helperPreview: inv }); }).catch(() => {});
   const handled = await finishEmailLink();
   if (handled) return;
   let first = true;
-  onAuthStateChanged(auth, (user) => {
+  onAuthStateChanged(auth, async (user) => {
     if (!first) return;
     first = false;
-    set({ step: user ? 'home' : 'welcome' }); // signed in already: go straight to the home screen
+    if (user) await afterSignedIn(user, { returning: true }); // signed in already: go straight to home (or a helper view)
+    else set({ step: 'welcome' });
   });
 })();
 if (import.meta.env.DEV) window.__oldifySet = set;
