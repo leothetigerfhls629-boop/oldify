@@ -27,6 +27,29 @@ function checkText(t) {
   return { kind: 'ok', title: 'This looks OK', sub: 'We didn’t spot common scam signs.', reasons: ['If you still feel unsure, ask a family helper before doing anything.'] };
 }
 
+// ---------- Before I pay ----------
+const PAY_HOW = [['card', 'Credit or debit card'], ['check', 'A check'], ['app', 'Zelle, Venmo or Cash App'], ['bank', 'Bank transfer'], ['wire', 'Wire or Western Union'], ['gift', 'Gift cards'], ['crypto', 'Bitcoin or crypto'], ['cash', 'Cash, in person or by mail']];
+const PAY_WHO = [['me', 'I contacted them myself'], ['call', 'They called me'], ['text', 'They texted or emailed me'], ['popup', 'A pop-up on my screen'], ['online', 'Someone I met online']];
+function checkPay(p) {
+  const r = [];
+  if (p.how === 'gift') r.push('Gift cards are only for gifts. Anyone asking to be paid in gift cards is a scammer.');
+  if (p.how === 'crypto') r.push('Bitcoin and crypto payments can’t be undone. Real businesses and the government never ask for them.');
+  if (p.how === 'wire') r.push('Wire transfers are almost impossible to get back once sent.');
+  if (p.how === 'cash' && p.who !== 'me') r.push('Someone who contacted you wants cash. Couriers picking up cash is a common scam.');
+  if (p.how === 'app' && p.who !== 'me') r.push('Zelle, Venmo and Cash App are meant for people you know. Money sent to a stranger is hard to get back.');
+  if (p.who === 'popup') r.push('Pop-ups that ask for money or a call are always fake.');
+  if (p.who === 'online') r.push('People met online who ask for money are very often scammers.');
+  if (p.who === 'call' || p.who === 'text') r.push('They contacted you first. Hang up and call the company on a number you already trust.');
+  if (p.rush) r.push('They are rushing you. Real companies give you time to think.');
+  if (p.secret) r.push('They asked you to keep it secret. That is a big warning sign.');
+  const big = p.amount >= 500;
+  const danger = ['gift', 'crypto', 'wire'].includes(p.how) || p.secret || p.who === 'popup' || r.length >= 2;
+  if (danger) return { kind: 'scam', title: 'Stop. Don’t pay yet.', sub: 'This has signs of a scam. Talk to someone you trust first.', reasons: r, big };
+  if (r.length) return { kind: 'careful', title: 'Be careful', sub: 'Something here is a warning sign.', reasons: r, big };
+  return { kind: 'ok', title: 'This looks OK', sub: big ? 'It’s a big payment, so it’s a good idea to let your family know.' : 'We didn’t spot common warning signs.', reasons: [], big };
+}
+const money = (n) => '$' + Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
 // ---------- Help guides ----------
 const TOPICS = { all: 'All', calls: 'Calls & texts', photos: 'Photos', video: 'Video calls', settings: 'Phone settings', money: 'Apps & money', health: 'Health', safety: 'Staying safe' };
 const G = (topic, title, steps) => ({ topic, title, steps });
@@ -66,6 +89,7 @@ export function mountHome(root, { name, onSignOut }) {
   const st = {
     tab: 'home', big: load('oldify-big', false),
     text: '', verdict: null,
+    pay: { to: '', amount: '', how: '', who: '', rush: false, secret: false }, payResult: null,
     topic: 'all', query: '', guide: null, step: 0,
     events: load('oldify-events', []), addingEv: false,
     family: load('oldify-family', []), famForm: null, editFam: null,
@@ -161,6 +185,7 @@ export function mountHome(root, { name, onSignOut }) {
       <div class="tiles">
         <button data-tab="check"><span class="ico">?</span>Is this real?</button>
         <button data-tab="help"><span class="ico">i</span>Help me do something</button>
+        <button data-tab="pay"><span class="ico">$</span>About to pay someone?</button>
         <button data-tab="cal"><span class="ico">#</span>My calendar</button>
         <button data-tab="family"><span class="ico">+</span>My family</button>
         <button id="toggleBig" aria-pressed="${st.big}" class="${st.big ? 'dark' : ''}"><span class="ico">A</span>${st.big ? 'Easy mode is on' : 'Turn on easy mode'}</button>
@@ -178,7 +203,32 @@ export function mountHome(root, { name, onSignOut }) {
       <button class="primary" id="runCheck">Check it for me</button>
       ${v ? `<section class="verdict ${v.kind}" role="status"><h2>${v.title}</h2><p>${v.sub}</p>${v.reasons.map((r) => `<div class="reason">${esc(r)}</div>`).join('')}</section>` : ''}
       ${v && v.kind !== 'ok' && helper ? `<a class="button secondary" href="${smsLink(helper.phone, 'Hi ' + helper.name + ', I got this message. Is it a scam?\n\n' + st.text.slice(0, 300))}">Ask ${esc(helper.name)} about it</a>` : ''}
+      ${v && v.kind !== 'ok' && /pay|gift ?card|bitcoin|crypto|wire|zelle|venmo|cash app|\$\d/.test(st.text.toLowerCase()) ? '<button class="secondary" data-tab="pay">They want money? Check before you pay</button>' : ''}
       <p class="small">Oldify checks for common scam signs. It can’t be sure, so when in doubt, don’t act.</p>`;
+  }
+
+  function payView() {
+    const p = st.pay, v = st.payResult;
+    const moneyFam = st.family.filter((f) => gets(f, 'money'));
+    const opt = (list, cur) => '<option value="">Choose one</option>' + list.map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${l}</option>`).join('');
+    const howLabel = (PAY_HOW.find(([k]) => k === p.how) || [, ''])[1];
+    const alertText = v ? `Oldify money alert: I'm about to pay ${p.to || 'someone'} ${p.amount ? money(p.amount) : ''} by ${howLabel.toLowerCase()}.` + (v.kind === 'ok' ? ' Just letting you know.' : ' Oldify says it might be a scam. Can you call me before I do anything?') : '';
+    return `
+      <h1>About to pay someone?</h1>
+      <p>Answer a few questions before you send money. Oldify checks for scam signs and can tell your family.</p>
+      <label>Who are you paying?<input id="pTo" placeholder="Name or company" value="${esc(p.to)}"></label>
+      <label>How much?<input id="pAmt" type="number" inputmode="decimal" min="0" placeholder="0" value="${esc(p.amount)}"></label>
+      <label>How are you paying?<select id="pHow">${opt(PAY_HOW, p.how)}</select></label>
+      <label>How did this start?<select id="pWho">${opt(PAY_WHO, p.who)}</select></label>
+      <fieldset class="choice"><legend>Did they…</legend>
+        <label class="check"><input type="checkbox" id="pRush" ${p.rush ? 'checked' : ''}><span>Say it’s urgent or I must pay today</span></label>
+        <label class="check"><input type="checkbox" id="pSecret" ${p.secret ? 'checked' : ''}><span>Tell me to keep it secret or not tell my bank</span></label>
+      </fieldset>
+      <button class="primary" id="payCheck">Check before I pay</button>
+      ${v ? `<section class="verdict ${v.kind}" role="status"><h2>${v.title}</h2><p>${v.sub}</p>${v.reasons.map((r) => `<div class="reason">${esc(r)}</div>`).join('')}</section>
+        ${moneyFam.length && (v.kind !== 'ok' || v.big) ? `<a class="button primary-link" href="${smsLink(moneyFam.map((f) => f.phone).join(','), alertText)}">Tell ${esc(moneyFam.map((f) => f.name).join(' and '))}</a>` : ''}
+        ${!moneyFam.length && (v.kind !== 'ok' || v.big) ? `<p class="small">Nobody gets money alerts yet. Add a family helper and choose “Big payments” so you can tell them here.</p>` : ''}
+        ${v.kind !== 'ok' ? '<p class="small">If you already paid, call your bank right away using the number on the back of your card.</p>' : ''}` : ''}`;
   }
 
   function helpView() {
@@ -268,7 +318,7 @@ export function mountHome(root, { name, onSignOut }) {
 
   function draw() {
     document.body.classList.toggle('big', st.big);
-    const views = { home: homeView, check: checkView, help: helpView, cal: calView, family: familyView };
+    const views = { home: homeView, pay: payView, check: checkView, help: helpView, cal: calView, family: familyView };
     root.innerHTML = header() + `<div class="content">${views[st.tab]()}</div>` + (st.msg ? `<div class="toast" role="status">${esc(st.msg)}</div>` : '') + nav();
     bind();
   }
@@ -282,6 +332,14 @@ export function mountHome(root, { name, onSignOut }) {
     on('installNow', async () => { if (!installPrompt) return; installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === 'accepted') { st.showInstall = false; flash('Oldify was added to your Home Screen.'); } else draw(); });
     on('toggleBig', () => { st.big = !st.big; store('oldify-big', st.big); draw(); });
     on('signout', onSignOut);
+    const readPay = () => { if (!$('pTo')) return; Object.assign(st.pay, { to: $('pTo').value.trim(), amount: $('pAmt').value, how: $('pHow').value, who: $('pWho').value, rush: $('pRush').checked, secret: $('pSecret').checked }); };
+    root.querySelectorAll('#pTo,#pAmt,#pHow,#pWho,#pRush,#pSecret').forEach((el) => el.addEventListener('change', readPay));
+    on('payCheck', () => {
+      readPay();
+      if (!st.pay.how || !st.pay.who) return flash('Please choose how you’re paying and how this started.');
+      st.payResult = checkPay({ ...st.pay, amount: Number(st.pay.amount) || 0 }); draw();
+      document.querySelector('.verdict')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     on('runCheck', () => { st.text = $('msg').value; st.verdict = checkText(st.text); draw(); });
     const hq = $('hq');
     if (hq) hq.addEventListener('input', () => { st.query = hq.value; const pos = hq.selectionStart; draw(); const n = $('hq'); n.focus(); n.setSelectionRange(pos, pos); });

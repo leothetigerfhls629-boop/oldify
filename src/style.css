@@ -49,6 +49,7 @@ body.big{font-size:23px}
 .tabs button{min-height:56px;border:none;background:transparent;color:var(--ink);font-size:.8em;padding:0;border-radius:12px}
 .tabs button.on{background:var(--blue);color:#fff}
 textarea{font:inherit;font-size:1.05em;padding:12px;border:2px solid var(--ink);border-radius:14px;resize:vertical;width:100%}
+select{font:inherit;font-size:1.1em;min-height:58px;padding:0 12px;border:2px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);width:100%}
 .verdict{border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px}
 .verdict h2{margin:0;font-size:1.35em}.verdict p{color:inherit}
 .verdict.scam{background:#FCE3D6;color:#7A2B00}.verdict.careful{background:#FFF1C7;color:#5C4300}.verdict.ok{background:var(--green-bg);color:#1E5A33}
