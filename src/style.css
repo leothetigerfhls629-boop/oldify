@@ -85,3 +85,10 @@ label.check small{color:var(--sub)}
 .sub{padding-left:20px;border-left:3px solid #DCE5FB;margin:0 0 8px 12px}
 a.button.primary-link{background:var(--blue);color:#fff;margin-top:8px;min-height:48px}
 [hidden]{display:none!important}
+.wmain{max-width:1100px}
+#wvideo{width:100%;background:#000;border-radius:14px;max-height:75vh}
+.live{background:#FCE3D6;border:2px solid #7A2B00;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.live h2{margin:0;color:#7A2B00}
+.danger{border:none;background:#B3261E;color:#fff}
+.linkbox{font-size:.85em;word-break:break-all;background:#fff;border:2px solid var(--line);border-radius:12px;padding:10px}
+.pill.sharing{background:#B3261E;color:#fff;border:none;min-height:0;font-size:.85em;padding:6px 12px}

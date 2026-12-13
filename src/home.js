@@ -84,6 +84,8 @@ const isStandalone = () => window.matchMedia('(display-mode: standalone)').match
 let installPrompt = null; // Android/Chrome offer their own Install button
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
 
+const canShareScreen = () => !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent);
+
 // ---------- Screen ----------
 export function mountHome(root, { name, onSignOut }) {
   const st = {
@@ -95,6 +97,7 @@ export function mountHome(root, { name, onSignOut }) {
     family: load('oldify-family', []), famForm: null, editFam: null,
     msg: '',
     browser: null,
+    share: null, // { status, url, stop } while sharing the screen
     showInstall: !isStandalone() && Date.now() > (load('oldify-install-later', 0) || 0)
   };
   let msgTimer;
@@ -127,7 +130,7 @@ export function mountHome(root, { name, onSignOut }) {
   }
 
   function header() {
-    return `<header class="bar"><div class="logo">Oldify</div><div class="pill">Signed in</div></header>`;
+    return `<header class="bar"><div class="logo">Oldify</div>${st.share ? '<button class="pill sharing" data-tab="family">Sharing screen</button>' : '<div class="pill">Signed in</div>'}</header>`;
   }
   function nav() {
     const tabs = [['home', 'Home'], ['check', 'Check'], ['help', 'Help'], ['cal', 'Calendar'], ['family', 'Family']];
@@ -299,11 +302,26 @@ export function mountHome(root, { name, onSignOut }) {
         ${f.mode === 'some' ? `<div class="sub">${ALERTS.map(([k, l]) => chk('fa-' + k, f.alerts[k], l)).join('')}</div>` : ''}
       </fieldset>
       <fieldset class="choice"><legend>What can they see?</legend>
-        ${chk('fScreen', f.screen, 'My screen, so they can help me <small>(starts working when Oldify becomes a full app)</small>')}
+        ${chk('fScreen', f.screen, 'My screen, so they can help me <small>(works on computers)</small>')}
         ${chk('fLoc', f.loc, 'My location')}
       </fieldset>
       <div class="row"><button class="secondary" id="fCancel">Cancel</button><button class="primary" id="fSave">Save</button></div>
     </section>`;
+  }
+  function shareBox() {
+    const who = st.family.filter((f) => permsOf(f).screen);
+    const names = who.map((f) => f.name).join(' and ');
+    if (!canShareScreen()) return `<section class="form"><h2>Show my screen</h2><p>Phones can’t share the screen from Oldify. Instead, video call ${names ? esc(names) : 'your helper'} on FaceTime (iPhone) or Google Meet (Android) and tap <strong>Share screen</strong> during the call.</p><p class="small">On a computer, Oldify can share your screen by itself.</p></section>`;
+    if (!who.length) return `<section class="form"><h2>Share my screen</h2><p>Nobody can see your screen yet. Tap “Change what they get” and check “My screen” for someone you trust.</p></section>`;
+    const sh = st.share;
+    if (!sh) return `<section class="form"><h2>Share my screen</h2><p>Let ${esc(names)} see your screen so they can help you. They can only watch. They can’t click or type.</p><button class="primary" id="shareStart">Share my screen</button></section>`;
+    const msg = 'Hi! Can you help me? Open this link to see my screen: ' + sh.url;
+    const status = sh.status === 'connected' ? `${esc(names)} can see your screen now.` : sh.status === 'starting' ? 'Getting ready…' : `Send the link below, then wait for ${esc(names)} to open it.`;
+    return `<section class="live" role="status"><h2>${sh.status === 'connected' ? 'Your screen is being shared' : 'Ready to share'}</h2><p>${status}</p>
+      ${sh.url ? `<div class="linkbox">${esc(sh.url)}</div>
+      <div class="row"><button class="secondary" id="shareCopy">Copy link</button><a class="button secondary" href="mailto:?subject=${encodeURIComponent('Can you help me?')}&body=${encodeURIComponent(msg)}">Email it</a></div>
+      <a class="button secondary" href="${smsLink(who.map((f) => f.phone).join(','), msg)}">Text it to ${esc(names)}</a>` : ''}
+      <button class="danger" id="shareStop">Stop sharing</button></section>`;
   }
   function familyView() {
     return `
@@ -313,6 +331,7 @@ export function mountHome(root, { name, onSignOut }) {
         <div class="row"><a class="button secondary" href="tel:${esc(f.phone.replace(/[^\d+]/g, ''))}">Call</a><a class="button secondary" href="${smsLink(f.phone, 'Hi ' + f.name + ', can you help me with something?')}">Text for help</a></div>
         ${st.editFam === i ? '' : `<button class="link" data-editfam="${i}">Change what ${esc(f.name)} gets</button>`}`).join('')}
       ${st.famForm ? famForm() : `<button class="primary" id="fAdd">+ Add a family helper</button>`}
+      ${st.family.length ? shareBox() : ''}
       ${st.family.length ? `<section class="form"><h2>My location</h2><p>Send a map link showing where you are right now to everyone who can see your location.</p><button class="primary" id="sendLoc">Send where I am</button></section>` : ''}`;
   }
 
@@ -381,6 +400,23 @@ export function mountHome(root, { name, onSignOut }) {
       store('oldify-family', st.family); const was = st.editFam; st.famForm = null; st.editFam = null; draw();
       flash(was === null ? name + ' was added.' : 'Saved what ' + name + ' gets.');
     });
+    on('shareStart', async () => {
+      st.share = { status: 'starting', url: '', stop: () => {} }; draw();
+      try {
+        const { startShare } = await import('./share.js');
+        const h = await startShare({ onState: (s) => {
+          if (!st.share) return;
+          if (s === 'stopped') { st.share = null; flash('Screen sharing stopped.'); return; }
+          if (s === 'connected' || s === 'failed') { st.share.status = s; if (s === 'failed') flash('The connection didn’t work. Stop and try sharing again.'); draw(); }
+        } });
+        st.share = { status: 'waiting', url: h.url, stop: h.stop }; draw();
+      } catch (e) {
+        st.share = null;
+        flash(e && e.name === 'NotAllowedError' ? 'Sharing was cancelled. Tap Share my screen to try again.' : 'Couldn’t start sharing. Please try again.');
+      }
+    });
+    on('shareStop', () => { if (st.share) st.share.stop(); });
+    on('shareCopy', async () => { try { await navigator.clipboard.writeText(st.share.url); flash('Link copied. Paste it in a message to your helper.'); } catch { flash('Couldn’t copy. Select the link and copy it yourself.'); } });
     on('sendLoc', () => {
       if (!st.family.some((f) => permsOf(f).loc)) return flash('Nobody can see your location yet. Tap “Change what they get” to allow it.');
       if (!navigator.geolocation) return flash('This device can’t share location.');
