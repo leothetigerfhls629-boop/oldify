@@ -7,6 +7,15 @@ import { firebaseConfig } from './firebase-config.js';
 import { mountHome } from './home.js';
 
 const app = document.getElementById('app');
+
+// If the page styles didn't load (an old cached copy right after an update), reload once with fresh files.
+window.addEventListener('load', () => {
+  const styled = getComputedStyle(document.documentElement).getPropertyValue('--blue').trim();
+  if (styled || sessionStorage.getItem('oldify-css-retry')) return;
+  sessionStorage.setItem('oldify-css-retry', '1');
+  const u = new URL(location.href); u.searchParams.set('v', Date.now());
+  location.replace(u.toString());
+});
 // Texting codes needs Firebase's paid Blaze plan. Set to true once it's turned on.
 const TEXT_CODES = false;
 const configured = !String(firebaseConfig.apiKey).includes('PASTE_ME');

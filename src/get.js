@@ -56,3 +56,12 @@ btn.addEventListener('click', async () => {
     'Firefox can’t install apps. Open this page in Chrome or Edge instead.'
   ]));
 });
+
+// If the page styles didn't load (an old cached copy right after an update), reload once with fresh files.
+window.addEventListener('load', () => {
+  const styled = getComputedStyle(document.documentElement).getPropertyValue('--blue').trim();
+  if (styled || sessionStorage.getItem('oldify-css-retry')) return;
+  sessionStorage.setItem('oldify-css-retry', '1');
+  const u = new URL(location.href); u.searchParams.set('v', Date.now());
+  location.replace(u.toString());
+});
