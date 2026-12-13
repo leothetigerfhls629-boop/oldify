@@ -55,6 +55,13 @@ const GUIDES = [
   G('safety', 'Make a strong password', ['Think of three random words, like teapot river garden.', 'Put them together with a number: TeapotRiverGarden7.', 'Use a different one for each important account.'])
 ];
 
+// ---------- Add to Home Screen ----------
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const inSafari = isIOS && /Safari/.test(navigator.userAgent) && !/CriOS|FxiOS|EdgiOS|GSA/.test(navigator.userAgent);
+let installPrompt = null; // Android/Chrome offer their own Install button
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
+
 // ---------- Screen ----------
 export function mountHome(root, { name, onSignOut }) {
   const st = {
@@ -63,7 +70,8 @@ export function mountHome(root, { name, onSignOut }) {
     topic: 'all', query: '', guide: null, step: 0,
     events: load('oldify-events', []), addingEv: false,
     family: load('oldify-family', []), addingFam: false,
-    msg: ''
+    msg: '',
+    showInstall: !isStandalone() && Date.now() > (load('oldify-install-later', 0) || 0)
   };
   let msgTimer;
   const flash = (m) => { st.msg = m; draw(); clearTimeout(msgTimer); msgTimer = setTimeout(() => { st.msg = ''; draw(); }, 5000); };
@@ -102,9 +110,26 @@ export function mountHome(root, { name, onSignOut }) {
     return `<nav class="tabs" aria-label="Main">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? 'on' : ''}" ${st.tab === k ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>`;
   }
 
+  function installCard() {
+    if (!st.showInstall) return '';
+    let how;
+    if (isIOS && !inSafari) how = `<p>First open this page in <strong>Safari</strong>: tap the <strong>•••</strong> or Share button and choose <strong>Open in Safari</strong>. Then:</p>`;
+    else how = '';
+    const steps = isIOS
+      ? `<ol><li>Tap the <strong>Share</strong> button. It’s a square with an arrow pointing up, at the bottom or top of the screen.</li><li>Scroll down and tap <strong>Add to Home Screen</strong>.</li><li>Tap <strong>Add</strong>. Then open Oldify from its blue shield icon.</li></ol>`
+      : installPrompt ? '' : `<ol><li>Tap the browser’s <strong>⋮</strong> menu.</li><li>Tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</li><li>Open Oldify from its new icon.</li></ol>`;
+    return `<section class="install" aria-label="Add Oldify to your Home Screen">
+      <h2>Put Oldify on your Home Screen</h2>
+      <p>Then it opens like a real app with its own icon, and it can send you warnings and reminders.</p>
+      ${how}${steps}
+      ${installPrompt ? '<button class="primary" id="installNow">Add Oldify to my Home Screen</button>' : ''}
+      <button class="link" id="installLater">Not now</button>
+    </section>`;
+  }
+
   function homeView() {
     const next = upcoming()[0];
-    return `
+    return installCard() + `
       <section class="hero"><h1>Hello, ${esc(name || 'friend')}</h1><p>Oldify is here to help you stay safe and get things done.</p></section>
       ${next ? `<button class="nextup" data-tab="cal"><span class="date"><b>${fmt(next.when).mon}</b><strong>${fmt(next.when).day}</strong></span><span><small>NEXT UP</small><br><strong>${esc(next.title)}</strong><br>${esc(fmt(next.when).long)}</span></button>` : ''}
       <div class="tiles">
@@ -198,6 +223,8 @@ export function mountHome(root, { name, onSignOut }) {
     const $ = (id) => document.getElementById(id);
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener('click', fn); };
     root.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go({ tab: b.dataset.tab, guide: null, step: 0, addingEv: false, addingFam: false })));
+    on('installLater', () => { store('oldify-install-later', Date.now() + 3 * 24 * 60 * 60 * 1000); st.showInstall = false; draw(); });
+    on('installNow', async () => { if (!installPrompt) return; installPrompt.prompt(); const r = await installPrompt.userChoice; installPrompt = null; if (r.outcome === 'accepted') { st.showInstall = false; flash('Oldify was added to your Home Screen.'); } else draw(); });
     on('toggleBig', () => { st.big = !st.big; store('oldify-big', st.big); draw(); });
     on('signout', onSignOut);
     on('runCheck', () => { st.text = $('msg').value; st.verdict = checkText(st.text); draw(); });
