@@ -52,15 +52,29 @@ function friendlyError(e) {
 const permList = [
   { id: 'notif', req: true, title: 'Notifications', why: 'So Oldify can pop up and warn you right away.', ask: askNotifications },
   { id: 'loc', req: false, title: 'Location', why: 'Only if you want family to see where you are. You can turn it off any time.', ask: askLocation },
-  { id: 'sms', req: false, title: 'Text messages and phone calls', why: 'To spot scam texts and calls. This comes with the Oldify Android app, which can ask for it.', ask: null }
+  { id: 'sms', req: false, title: 'Text messages and phone calls', why: 'To spot scam texts and calls.', ask: null }
 ];
 
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const swReady = 'serviceWorker' in navigator ? navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).catch(() => null) : Promise.resolve(null);
+
+// Shows a notification. Home Screen apps on iPhone need the service worker to do it.
+export async function notify(title, body) {
+  const reg = await swReady;
+  if (reg && reg.showNotification) return reg.showNotification(title, { body, icon: './icon-192.png' });
+  return new Notification(title, { body });
+}
+window.oldifyNotify = notify;
+
 async function askNotifications() {
+  if (isIOS && !isStandalone) return 'needsHomeScreen';
   if (!('Notification' in window)) return 'unsupported';
   const r = await Notification.requestPermission();
-  if (r === 'granted') new Notification('Oldify is on', { body: 'This is how Oldify will warn you.' });
+  if (r === 'granted') notify('Oldify is on', 'This is how Oldify will warn you.');
   return r;
 }
+const initialNotif = () => (isIOS && !isStandalone ? 'needsHomeScreen' : ('Notification' in window && Notification.permission === 'granted' ? 'granted' : undefined));
 function askLocation() {
   return new Promise((res) => {
     if (!navigator.geolocation) return res('unsupported');
@@ -213,6 +227,7 @@ function render() {
       <h1>Check your email</h1>
       <p>We sent a sign-in link to <strong>${esc(s.email)}</strong>. Open it on this device and tap the link.</p>
       <p>Can’t find it? Look in your junk or spam folder.</p>
+      ${isStandalone ? `<div class="howto"><strong>Did the link open in Safari instead?</strong> In the email, press and hold the link, tap <strong>Copy Link</strong>, and paste it here.<label style="margin-top:10px">Paste the link<input id="pasteLink" placeholder="https://..."></label><button class="primary" id="usePasted" style="margin-top:10px;width:100%">Sign me in</button></div>` : ''}
       ${err}
       <button class="secondary" id="toEmail" ${s.busy ? 'disabled' : ''}>Send the link again</button>
       <button class="link" data-go="details">Change my email</button>`;
@@ -221,13 +236,17 @@ function render() {
       <h1>Let Oldify help you</h1>
       <p>Your device will ask you to confirm each one. You can change these any time.</p>
       ${permList.map((p) => {
-        const v = s.perms[p.id];
-        const btn = !p.ask ? `<button class="secondary" disabled>Comes with the Android app</button>`
-          : v === 'granted' ? `<button class="allowed" disabled>Allowed</button>`
-          : v === 'denied' ? `<button class="secondary" data-perm="${p.id}">Blocked. Allow it in your browser settings, then tap here</button>`
-          : v === 'unsupported' ? `<button class="secondary" disabled>This device can’t do this</button>`
-          : `<button class="primary" data-perm="${p.id}">Allow</button>`;
-        return `<div class="card ${v === 'granted' ? 'on' : ''}"><div class="top"><div class="title">${p.title}</div><div class="need">${p.req ? 'Needed' : 'Optional'}</div></div><p>${p.why}</p>${btn}</div>`;
+        const v = p.id === 'notif' && s.perms.notif === undefined ? initialNotif() : s.perms[p.id];
+        let body;
+        if (!p.ask) body = `<p class="note">Coming with the Oldify Android app. Nothing to do here.</p>`;
+        else if (v === 'granted') body = `<button class="allowed" disabled>Allowed</button>`;
+        else if (v === 'needsHomeScreen') body = `<div class="howto"><strong>On iPhone, add Oldify to your Home Screen first:</strong><ol><li>Tap the <strong>Share</strong> button (a square with an arrow pointing up).</li><li>Scroll down and tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li><li>Open Oldify from its new icon on your Home Screen and turn on notifications there.</li></ol></div>`;
+        else if (v === 'denied' && p.id === 'loc') body = `<div class="howto"><strong>Location is blocked.</strong> ${isIOS ? 'On iPhone: open <strong>Settings › Privacy &amp; Security › Location Services › Safari Websites</strong> and choose <strong>While Using the App</strong>.' : 'Tap the lock or settings icon next to the web address and set Location to Allow.'}</div><button class="secondary" data-perm="${p.id}">Try again</button>`;
+        else if (v === 'denied') body = `<div class="howto"><strong>Notifications are blocked.</strong> ${isIOS ? 'Open <strong>Settings › Notifications › Oldify</strong> and turn on Allow Notifications.' : 'Tap the lock or settings icon next to the web address and set Notifications to Allow.'}</div><button class="secondary" data-perm="${p.id}">Try again</button>`;
+        else if (v === 'unsupported') body = `<p class="note">This browser can’t do this. You can skip it.</p>`;
+        else body = `<button class="primary" data-perm="${p.id}">Allow</button>`;
+        const need = p.id === 'notif' && isIOS && !isStandalone ? 'Do this later' : (p.req ? 'Needed' : 'Optional');
+        return `<div class="card ${v === 'granted' ? 'on' : ''}"><div class="top"><div class="title">${p.title}</div><div class="need">${need}</div></div><p>${p.why}</p>${body}</div>`;
       }).join('')}
       ${err}
       <button class="primary" id="finish">Finish setting up</button>`;
@@ -274,11 +293,22 @@ function bind() {
     set({ perms: Object.assign({}, state.perms, { [p.id]: r }), error: '' });
   }));
   on('finish', () => {
-    const miss = permList.filter((p) => p.req && p.ask && state.perms[p.id] !== 'granted' && state.perms[p.id] !== 'unsupported');
+    const miss = permList.filter((p) => { const v = state.perms[p.id] ?? (p.id === 'notif' ? initialNotif() : undefined); return p.req && p.ask && !['granted', 'unsupported', 'needsHomeScreen'].includes(v); });
     if (miss.length) return set({ error: 'Oldify can’t warn you without: ' + miss.map((p) => p.title).join(', ') + '.' });
     set({ step: 'done', error: '' });
   });
   on('toHome', () => set({ step: 'home' }));
+  on('usePasted', async () => {
+    const link = (document.getElementById('pasteLink').value || '').trim();
+    if (!isSignInWithEmailLink(auth, link)) return set({ error: 'That doesn’t look like the Oldify sign-in link. Please copy the whole link from the email.' });
+    try {
+      const cred = await signInWithEmailLink(auth, state.email || saved.email, link);
+      Object.assign(saved, { email: cred.user.email }); localStorage.setItem('oldify-profile', JSON.stringify(saved));
+      const returning = localStorage.getItem('oldify-signin-mode') === 'return';
+      localStorage.removeItem('oldify-signin-mode');
+      set({ step: returning ? 'home' : 'perms', error: '' });
+    } catch (e) { set({ error: friendlyError(e) }); }
+  });
   on('signoutStart', async () => { await signOut(auth); set({ step: 'welcome', error: '' }); });
   on('signinKnown', () => { state.email = saved.email; localStorage.setItem('oldify-signin-mode', 'return'); sendEmailLink(); });
   on('signinSend', () => {
@@ -300,3 +330,4 @@ function bind() {
     set({ step: user ? 'signedIn' : 'welcome' });
   });
 })();
+if (import.meta.env.DEV) window.__oldifySet = set;

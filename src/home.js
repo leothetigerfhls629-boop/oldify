@@ -90,7 +90,7 @@ export function mountHome(root, { name, onSignOut }) {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     upcoming().forEach((e) => {
       const ms = new Date(e.when).getTime() - 60 * 60 * 1000 - Date.now();
-      if (ms > 0 && ms < 2 ** 31 - 1) timers.push(setTimeout(() => new Notification('Coming up in 1 hour', { body: e.title + (e.place ? ' at ' + e.place : '') }), ms));
+      if (ms > 0 && ms < 2 ** 31 - 1) timers.push(setTimeout(() => (window.oldifyNotify || ((t, b) => new Notification(t, { body: b })))('Coming up in 1 hour', e.title + (e.place ? ' at ' + e.place : '')), ms));
     });
   }
 
